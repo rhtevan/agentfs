@@ -1,0 +1,20 @@
+# scores.yaml — crc-ols-agents-demo
+skill: crc-ols-agents-demo
+version: 1.0.0
+model_tier: T2
+qualification_rule: build+observable
+qoo-qualified: false
+quality:
+  schema: quality.yaml
+  band: SDM_UNAVAILABLE
+  evaluated: '2026-12-01T16:58:00-05:00'
+observable:
+  schema: observable.yaml
+  band: SDM_UNAVAILABLE
+  evaluated: '2026-12-01T16:58:00-05:00'
+history:
+  - date: '2026-12-01T16:58:00-05:00'
+    type: quality+observable
+    quality_band: SDM_UNAVAILABLE
+    observable_band: SDM_UNAVAILABLE
+    note: "Initial QOO scoring by skill-gen; SDM endpoint unreachable. Evidence: script coverage 7/7, trace instrumentation true, anti-fabrication true, CNL 0.83, sdm_delegation exempt. Re-run via skill-gen score mode when SDM is up."

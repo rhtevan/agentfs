@@ -237,7 +237,7 @@ Skills cover topics like:
 | **Evaluation** | AgentFS workspace eval (`agentfs-eval`), individual skill eval (`skill-eval`), QOO schemas (`schemas/quality.yaml`, `observable.yaml`, `operable.yaml`, adapted variants for AGENTS.md) |
 | **Data Services** | Apache Fuseki triplestore lifecycle (`agentflow-fuseki`) |
 
-The library currently contains **63 skills** across these categories.
+The library currently contains **64 skills** across these categories.
 See [`skills/index.md`](skills/index.md) for the full catalog.
 
 #### SKILL.md Frontmatter
@@ -308,6 +308,7 @@ Current bundles:
 - **AgentFS Engineering Evolution** — MCACS systems engineering principles applied to evolve AgentFS for mid-range model operability, measurement framework, benchmark test suite, SDM integration
 - **Executable Specification First (ES-First)** — Development process principle: write test, verify fail, implement, verify pass. Three ES patterns (deterministic, SDM-hybrid, benchmark)
 - **Agentic I.K.E.A. Model & SDRD Strategy** — Information → Knowledge → Expertise → Action model and its AgentFS mapping, plus the SDRD (SDKMAN, Devbox, RPM, Direct) tooling strategy as a worked harvest example
+- **OpenShift Lightspeed Agentic Runs** — AgenticRun lifecycle, approval/deny/revise semantics, CVO update advisories, alerts adapter, sandbox, token cost, demo troubleshooting
 
 See [`knowledge/index.md`](knowledge/index.md) for the full catalog.
 

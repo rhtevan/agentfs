@@ -2,6 +2,65 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-01 19:02
+- README: 64 skills; add OpenShift Lightspeed Agentic Runs bundle (README.md)
+
+## 2026-12-01 18:55
+- crc-ols: SKILL.md 3.10.1 (skills/crc-ols/SKILL.md)
+- crc-ols: switch-provider removed duplicated legacy block that bypassed the 3.10.0 reconcile/rollout result gate (always printed 'Already active' after a switch) (skills/crc-ols/scripts/switch-provider.sh)
+
+## 2026-12-01 18:49
+- **Creation**: Generated knowledge bundle `knowledge/ols-agentic-runs/` with 9 concept(s).
+- **Update**: Updated `knowledge/index.md`.
+- ols-agentic-runs: add concept demo-troubleshooting (knowledge/ols-agentic-runs/operations/demo-troubleshooting.md)
+- ols-agentic-runs: add concept token-usage (knowledge/ols-agentic-runs/operations/token-usage.md)
+- ols-agentic-runs: add concept sandbox-execution (knowledge/ols-agentic-runs/operations/sandbox-execution.md)
+
+## 2026-12-01 18:48
+- ols-agentic-runs: add concept ols-provider-switch (knowledge/ols-agentic-runs/ols-provider-switch.md)
+- ols-agentic-runs: add concept alerts-adapter-behavior (knowledge/ols-agentic-runs/operations/alerts-adapter-behavior.md)
+- ols-agentic-runs: add concept cvo-ota-advisories (knowledge/ols-agentic-runs/agentic-runs/cvo-ota-advisories.md)
+- ols-agentic-runs: add concept revise-semantics (knowledge/ols-agentic-runs/agentic-runs/revise-semantics.md)
+- ols-agentic-runs: add concept approval-and-deny (knowledge/ols-agentic-runs/agentic-runs/approval-and-deny.md)
+- ols-agentic-runs: add concept agenticrun-lifecycle (knowledge/ols-agentic-runs/agentic-runs/agenticrun-lifecycle.md)
+
+## 2026-12-01 18:44
+- crc-ols: SKILL.md 3.10.0 switch-provider docs (skills/crc-ols/SKILL.md)
+- crc-ols: switch-provider waits for observedGeneration + app-server rollout; exit 1 when not confirmed (skills/crc-ols/scripts/switch-provider.sh)
+
+## 2026-12-01 18:06
+- crc-ols-agents-demo: ota rule/gotcha corrected (advisory, cannot upgrade) (skills/crc-ols-agents-demo/SKILL.md)
+- crc-ols-agents-demo: ota refusal wording (advisory, analysis only) (skills/crc-ols-agents-demo/scripts/demo.sh)
+
+## 2026-12-01 17:52
+- crc-ols-agents-demo: trigger latency note (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-01 17:51
+- crc-ols-agents-demo: TRIGGER_TIMEOUT 600s (observed 393s) (skills/crc-ols-agents-demo/scripts/demo.sh)
+
+## 2026-12-01 17:23
+- crc-ols-agents-demo: console plan numbering gotcha (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-01 17:07
+- crc-ols-agents-demo: reset/teardown keep ota-* runs (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-01 16:57
+- crc-ols-agents-demo: document dry-run/confirm guards (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-01 16:56
+- crc-ols-agents-demo: need_dry/need_confirm guards for fetched scripts (skills/crc-ols-agents-demo/scripts/demo.sh)
+- crc-ols-agents-demo: trigger dry run works before namespace web-app exists (skills/crc-ols-agents-demo/scripts/demo.sh)
+
+## 2026-12-01 16:54
+- crc-ols-agents-demo: QOO scores (SDM unavailable) (skills/crc-ols-agents-demo/scores.yaml)
+
+## 2026-12-01 16:53
+- crc-ols-agents-demo: SKILL.md workflow fixes (trigger dry run, approve `<N>`) (skills/crc-ols-agents-demo/SKILL.md)
+- crc-ols-agents-demo: SKILL.md v1.0.0 (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-01 16:50
+- crc-ols-agents-demo: stage wrapper (JIT gist fetch) (skills/crc-ols-agents-demo/scripts/demo.sh)
+
 ## 2026-11-25 20:26
 - static record re-scored for 7.15.2: quality 90 Operable, cross_rule_dependency 100 (skills/agentfs-setup/artifacts/agents-md/scores.yaml)
 

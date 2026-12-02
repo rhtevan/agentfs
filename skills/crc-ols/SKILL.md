@@ -7,7 +7,7 @@ description: >
 argument-hint: "install | list | add-provider | switch-provider PROVIDER MODEL | remove-provider PROVIDER | rotate-key PROVIDER"
 metadata:
   author: agentfs
-  version: "3.9.0"
+  version: "3.10.1"
   model-tier: T3
   tags: [openshift, crc, lightspeed, ols, llm, provider-management, credentials, rotation]
   related_skills: [gcp-vertex-models, goose-corp-provider, crc-ctl, skupper-model-provider]
@@ -603,9 +603,15 @@ are required — models belong to providers.
 bash ~/.agents/skills/crc-ols/scripts/switch-provider.sh PROVIDER MODEL --context crc-admin
 ```
 
-The script validates the provider exists, patches `defaultProvider`
-and `defaultModel`, waits for OLS to reconcile to `Ready`, and
-reports the result.
+The script validates the provider and model, patches `defaultProvider`
+and `defaultModel`, then waits (up to `SWITCH_TIMEOUT`, default 240 s) until:
+
+1. OLSConfig `ApiReady=True` with `observedGeneration` ≥ the new generation and `overallStatus=Ready`.
+   The status is usually already `Ready` before the patch, so a plain `Ready` check proves nothing.
+2. `deploy/lightspeed-app-server` finishes its rollout, when the operator changed it. Otherwise it reports "no rollout needed".
+
+Read the `Rollout:` line and the last line. `✅ Switch complete` (exit 0) means OLS serves the new pair.
+`❌ … not confirmed serving it` (exit 1) means the spec changed but the service did not confirm it. Re-run the script to re-check. Do NOT report success.
 
 To see available providers and their models first, run `list`.
 

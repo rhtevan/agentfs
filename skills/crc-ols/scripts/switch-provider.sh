@@ -2,13 +2,14 @@
 # switch-provider.sh — Switch the active OLS provider and model
 # Usage: bash switch-provider.sh PROVIDER MODEL [--context CONTEXT]
 # The target provider and model must already be configured in OLSConfig.
-# Exit: 0 = success, 1 = failure, 2 = usage error
+# Exit: 0 = success, 1 = failure (incl. not Ready / rollout not finished within the timeout), 2 = usage error
+# Env:  SWITCH_TIMEOUT=<seconds> (default 240) for reconcile + app-server rollout
 set -euo pipefail
 
 # Trace instrumentation
 # shellcheck source=~/.agents/scripts/trace-lib.sh
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-ols" "3.4.0" 2>/dev/null || true
+trace_init "crc-ols" "3.10.1" 2>/dev/null || true
 
 PROVIDER=""
 MODEL=""
@@ -70,6 +71,12 @@ if [[ "$CURRENT_PROVIDER" == "$PROVIDER" && "$CURRENT_MODEL" == "$MODEL" ]]; the
   exit 0
 fi
 
+NS=openshift-lightspeed
+DEPLOY=lightspeed-app-server
+TIMEOUT="${SWITCH_TIMEOUT:-240}"
+# shellcheck disable=SC2086
+DEPLOY_GEN_BEFORE=$(oc ${OC_CONTEXT} -n "$NS" get deploy "$DEPLOY" -o jsonpath='{.metadata.generation}' 2>/dev/null || echo "")
+
 echo "Switching OLS default:"
 echo "  From: provider=$CURRENT_PROVIDER model=$CURRENT_MODEL"
 echo "  To:   provider=$PROVIDER model=$MODEL"
@@ -85,19 +92,42 @@ oc ${OC_CONTEXT} patch olsconfig cluster --type=merge -p "{
   }
 }" || { echo "❌ Patch failed"; exit 1; }
 
-# Wait for Ready
-echo "Waiting for OLS to reconcile..."
-ATTEMPTS=0
-while [[ $ATTEMPTS -lt 20 ]]; do
-  sleep 5
+# Wait until the operator has observed the new OLSConfig generation and reports Ready.
+# The status is usually already "Ready" before the patch, so a plain Ready check proves nothing.
+# shellcheck disable=SC2086
+WANT_GEN=$(oc ${OC_CONTEXT} get olsconfig cluster -o jsonpath='{.metadata.generation}')
+echo "Waiting for OLS to reconcile generation $WANT_GEN (timeout ${TIMEOUT}s)..."
+START=$SECONDS; RECONCILED=""
+while (( SECONDS - START < TIMEOUT )); do
   # shellcheck disable=SC2086
-  STATUS=$(oc ${OC_CONTEXT} get olsconfig cluster -o jsonpath='{.status.overallStatus}' 2>/dev/null || echo "Unknown")
-  if [[ "$STATUS" == "Ready" ]]; then
-    break
+  J=$(oc ${OC_CONTEXT} get olsconfig cluster -o json 2>/dev/null || echo '{}')
+  if jq -e --argjson g "$WANT_GEN" '
+      ([.status.conditions[]? | select(.type=="ApiReady")] | first) as $a
+      | $a != null and ($a.observedGeneration // 0) >= $g and $a.status == "True"
+      and .status.overallStatus == "Ready"' <<<"$J" >/dev/null; then
+    RECONCILED=1; break
   fi
-  ((ATTEMPTS++)) || true
+  sleep 5
 done
+[[ -n "$RECONCILED" ]] && echo "  ✅ OLSConfig generation $WANT_GEN reconciled (ApiReady=True)" \
+                       || echo "  ❌ OLSConfig generation $WANT_GEN not reconciled within ${TIMEOUT}s"
 
+# Wait for the app-server rollout if the operator changed the Deployment (e.g. force-reload annotation).
+ROLLED="n/a"
+# shellcheck disable=SC2086
+DEPLOY_GEN_AFTER=$(oc ${OC_CONTEXT} -n "$NS" get deploy "$DEPLOY" -o jsonpath='{.metadata.generation}' 2>/dev/null || echo "")
+if [[ -n "$DEPLOY_GEN_BEFORE" && "$DEPLOY_GEN_AFTER" != "$DEPLOY_GEN_BEFORE" ]]; then
+  LEFT=$(( TIMEOUT - (SECONDS - START) )); (( LEFT < 30 )) && LEFT=30
+  echo "  ⏳ $DEPLOY changed (generation $DEPLOY_GEN_BEFORE → $DEPLOY_GEN_AFTER); waiting for rollout (${LEFT}s)"
+  # shellcheck disable=SC2086
+  if oc ${OC_CONTEXT} -n "$NS" rollout status deploy/"$DEPLOY" --timeout="${LEFT}s" >/dev/null 2>&1; then
+    ROLLED="yes"; echo "  ✅ $DEPLOY rolled out"
+  else
+    ROLLED="no"; echo "  ❌ $DEPLOY rollout not finished"
+  fi
+else
+  echo "  ℹ️  $DEPLOY unchanged (generation ${DEPLOY_GEN_AFTER:-?}); no rollout needed"
+fi
 # Verify
 # shellcheck disable=SC2086
 NEW_PROVIDER=$(oc ${OC_CONTEXT} get olsconfig cluster -o jsonpath='{.spec.ols.defaultProvider}')
@@ -112,10 +142,18 @@ echo "Provider: $NEW_PROVIDER"
 echo "Model:    $NEW_MODEL"
 echo "Status:   $FINAL_STATUS"
 
-if [[ "$NEW_PROVIDER" == "$PROVIDER" && "$FINAL_STATUS" == "Ready" ]]; then
+echo "Rollout:  $ROLLED"
+
+if [[ "$NEW_PROVIDER" == "$PROVIDER" && "$NEW_MODEL" == "$MODEL" && "$FINAL_STATUS" == "Ready" \
+      && -n "$RECONCILED" && "$ROLLED" != "no" ]]; then
   echo "✅ Switch complete"
+  trace_step 1 "switch" 0 "provider=$PROVIDER model=$MODEL rollout=$ROLLED" 2>/dev/null || true
+  trace_end 2>/dev/null || true
   exit 0
 else
-  echo "⚠️  Switch applied but status is $FINAL_STATUS (may need more time)"
-  exit 0
+  echo "❌ Switch applied to the spec, but OLS is not confirmed serving it (status=$FINAL_STATUS, reconciled=${RECONCILED:-no}, rollout=$ROLLED)."
+  echo "   Check: oc -n $NS get pods; oc get olsconfig cluster -o yaml. Re-run this script to re-check."
+  trace_step 1 "switch" 1 "status=$FINAL_STATUS reconciled=${RECONCILED:-no} rollout=$ROLLED" 2>/dev/null || true
+  trace_end 2>/dev/null || true
+  exit 1
 fi

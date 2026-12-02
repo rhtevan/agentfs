@@ -2,6 +2,21 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-01 18:49
+- **Creation**: Added session sub-bundle `ols-agentic-runs/` with 9 concept(s).
+- **Update**: Updated root index.md.
+- ols-agentic-runs: add concept demo-troubleshooting (knowledge/ols-agentic-runs/operations/demo-troubleshooting.md)
+- ols-agentic-runs: add concept token-usage (knowledge/ols-agentic-runs/operations/token-usage.md)
+- ols-agentic-runs: add concept sandbox-execution (knowledge/ols-agentic-runs/operations/sandbox-execution.md)
+
+## 2026-12-01 18:48
+- ols-agentic-runs: add concept ols-provider-switch (knowledge/ols-agentic-runs/ols-provider-switch.md)
+- ols-agentic-runs: add concept alerts-adapter-behavior (knowledge/ols-agentic-runs/operations/alerts-adapter-behavior.md)
+- ols-agentic-runs: add concept cvo-ota-advisories (knowledge/ols-agentic-runs/agentic-runs/cvo-ota-advisories.md)
+- ols-agentic-runs: add concept revise-semantics (knowledge/ols-agentic-runs/agentic-runs/revise-semantics.md)
+- ols-agentic-runs: add concept approval-and-deny (knowledge/ols-agentic-runs/agentic-runs/approval-and-deny.md)
+- ols-agentic-runs: add concept agenticrun-lifecycle (knowledge/ols-agentic-runs/agentic-runs/agenticrun-lifecycle.md)
+
 ## 2026-11-25 20:14
 - Outcome: G14-direct IRRELEVANT (batch 5); tooling false positives fixed in 2.13.1 (knowledge/agentfs-engineering-evolution/principles-test-catalogue.md)
 
