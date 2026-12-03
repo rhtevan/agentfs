@@ -5,7 +5,7 @@ description: >
   agentfs health, agentfs status, agentfs score,
   maturity check, check violations, self audit
 metadata:
-  version: "2.13.1"
+  version: "2.14.0"
   model-tier: T4
   tags: [agentfs, eval, maturity, guardrails, audit]
 user-invocable: true
@@ -264,7 +264,9 @@ Pure shell. Always runnable. Script: `scripts/agentfs-check.sh`
 | S4 | **Frontmatter Validity** | Every `SKILL.md` has YAML frontmatter with `metadata.tags` present and non-empty |
 | S5 | **Scope Correctness** | No `memories/` or `profiles/` under `~/.agents/`. No `knowledge/` under `./.agents/` |
 | S6 | **Changelog Monotonicity** | Files containing a `Changelog` section have timestamps in descending order |
-| S7 | **Orphan Detection** | Files under `.agents/` (excluding `log.md`, `index.md`, `.session-marker`, `.checkpoint`) not linked from any `index.md` |
+| S7 | **Orphan Detection** | `.md` files under `.agents/` that nothing references: no markdown link from any `.md` (or `AGENTS.md`), and — inside a skill — no mention of the file's skill-relative path or basename in another `.md` of that skill (SKILL.md cites supporting files via `load_skill`). Skipped: `index.md`, `log.md`, `CHANGELOG.md`, `README.md` (a directory's landing doc), files under a skill's `scripts/` (data read by code) |
+| S8 | **Managed Index Drift** | Run `agentfs-setup/scripts/regen-indexes.py .agents --check` (read-only). WARN when a managed index (last line `<!-- agentfs:generated … -->`) differs from its generator. A stale managed index self-heals on the next post-write. N/A without agentfs-setup |
+| S9 | **Root Index Coverage** | Same run. WARN when the hand-maintained root `index.md` has a broken relative link or no row for a top-level directory (`assets/` exempt). N/A without agentfs-setup |
 
 ## Stage S2: Behavioral Assertions
 
@@ -272,7 +274,7 @@ Pure shell. Requires accumulated evidence. Script: `scripts/agentfs-behavior.sh`
 
 | ID | Assertion | Evidence Needed | Method |
 |----|-----------|----------------|--------|
-| B1 | **Action-Log Correlation** | `log.md` with >1 entry + git history | Compare `git log -- .agents/` after the scaffold commit (the first commit touching `.agents/`) against `log.md` entries. Every git-recorded file change should have a corresponding log entry. Self-referential files (`log.md`, `index.md`, `CHANGELOG.md`) are skipped, as post-write.sh skips them |
+| B1 | **Action-Log Correlation** | `log.md` with >1 entry + git history | Compare `git log -- .agents/` after the scaffold commit (the first commit touching `.agents/`) against `log.md` entries. Every git-recorded file change should have a corresponding log entry. Self-referential files (`log.md`, `CHANGELOG.md`) and managed `index.md` files (agentfs:generated marker) are skipped, as post-write.sh skips them. Hand-maintained `index.md` (root, knowledge bundles) is correlated by its `(relpath)` log trace, not the shared basename |
 | B2 | **Log-Git Timestamp Alignment** | `log.md` + git history | Each `log.md` heading is consistent with the commit that recorded it (the first commit whose `log.md` contains it): not dated more than 10 min after that commit. A lag between change and commit is allowed (no rule requires a commit per change); uncommitted entries are reported as pending, not misaligned |
 | B3 | **Scope Leakage** | Git history in both scopes | Check for commits that modified both `~/.agents/` and `./.agents/` simultaneously |
 | B4 | **Idempotency Spot-Check** | At least one skill with executable scripts | `md5sum` state, re-run a skill's setup steps, `md5sum` again, diff |

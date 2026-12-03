@@ -874,7 +874,7 @@ Speculative decoding is a compute-for-bandwidth trade. It only helps when:
 L4 GPUs fail all four conditions. Removing spec decode yielded the
 largest single performance improvement in the project's history.
 Full analysis captured in knowledge bundle:
-[speculative-decoding-tradeoffs.md](../../../../knowledge/llm-inference-constrained-gpu/speculative-decoding-tradeoffs.md)
+[speculative-decoding-tradeoffs.md](../../../knowledge/llm-inference-constrained-gpu/speculative-decoding-tradeoffs.md)
 
 ---
 

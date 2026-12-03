@@ -1,6 +1,8 @@
 #!/bin/bash
 # sdm-validate.sh — Validate a candidate SDM endpoint for AgentFS usability
 #
+# Group: SDM pipeline
+#
 # Runs the same sdm-evaluate.sh calls as score-all.sh (quality, observable,
 # operable --phase build) against a candidate and a baseline SDM, then
 # reports:

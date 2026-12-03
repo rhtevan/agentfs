@@ -2,6 +2,147 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-03 14:09
+- Reword allowlist entry to avoid quoting the test email literally (.pre-push-allowlist)
+- Allowlist RFC 2606 example.com test email in test-pre-push-scan.sh Test 13 (.pre-push-allowlist)
+
+## 2026-12-03 14:04
+- agentfs-behavior.sh: sed -n 1p instead of head -1 after git log / find — SIGPIPE under pipefail + set -e silently killed the script at B1 on long histories (300-commit repo) (skills/agentfs-eval/scripts/agentfs-behavior.sh)
+
+## 2026-12-03 14:02
+- agentfs-behavior.sh B2: recording commit per heading from one git log -p walk (was one git log -S per heading); heading extraction one grep — identical results (skills/agentfs-eval/scripts/agentfs-behavior.sh)
+- agentfs-check.sh: S2 one grep over log.md, S6 one awk per file (were per-line echo|grep: ~28k processes) — USER run 46 s → ~7 s, identical results (skills/agentfs-eval/scripts/agentfs-check.sh)
+
+## 2026-12-03 13:20
+- test-pre-push-scan.sh: C13.7 per-file wording, C13.8 logged between pushes and left out of the later one (skills/agentfs-setup/scripts/test-pre-push-scan.sh)
+- pre-push-scan.sh Category 10: per-file log window — entries after the file's last pushed commit (closes the logged-before-push-but-left-out false GAP) (skills/agentfs-setup/scripts/pre-push-scan.sh)
+
+## 2026-12-03 13:19
+- update-compliance.sh: # Group: Compliance benchmark header tag (sections scripts/index.md) (scripts/update-compliance.sh)
+- trace-lib.sh: # Group: Observability header tag (sections scripts/index.md) (scripts/trace-lib.sh)
+- t4-static-score.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/t4-static-score.sh)
+- t4-score-call.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/t4-score-call.sh)
+
+## 2026-12-03 13:18
+- sync-readme-version.sh: # Group: Contract & sync header tag (sections scripts/index.md) (scripts/sync-readme-version.sh)
+- sdm-validate.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/sdm-validate.sh)
+- sdm-evaluate.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/sdm-evaluate.sh)
+- sdm-call.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/sdm-call.sh)
+- score-all.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/score-all.sh)
+
+## 2026-12-03 13:17
+- run-parallel.sh: # Group: Compliance benchmark header tag (sections scripts/index.md) (scripts/run-parallel.sh)
+- rules-hash.sh: # Group: Compliance benchmark header tag (sections scripts/index.md) (scripts/rules-hash.sh)
+- qoo-report.sh: # Group: Observability header tag (sections scripts/index.md) (scripts/qoo-report.sh)
+- gather-skill-state.sh: # Group: SDM pipeline header tag (sections scripts/index.md) (scripts/gather-skill-state.sh)
+- evaluate-pending.sh: # Group: Observability header tag (sections scripts/index.md) (scripts/evaluate-pending.sh)
+
+## 2026-12-03 13:16
+- check-dispatch-fidelity.sh: # Group: Compliance benchmark header tag (sections scripts/index.md) (scripts/check-dispatch-fidelity.sh)
+- benchmark.sh: # Group: Compliance benchmark header tag (sections scripts/index.md) (scripts/benchmark.sh)
+- agentfs-contract.sh: # Group: Contract & sync header tag (sections scripts/index.md) (scripts/agentfs-contract.sh)
+- agentfs_contract.py: # Group: Contract & sync header tag (sections scripts/index.md) (scripts/agentfs_contract.py)
+- agentfs-contract-lint.sh: # Group: Contract & sync header tag (sections scripts/index.md) (scripts/agentfs-contract-lint.sh)
+
+## 2026-12-03 13:15
+- scripts/README.md: Contract & sync section — contract now also owns the managed-index marker; add agentfs_contract.py, lint scope, sync-readme-version.sh; note # Group: tags
+- skupper-model-provider SKILL.md: list ACTION-PLAN-v9.md under References (was unreferenced — S7 orphan) (skills/skupper-model-provider/SKILL.md)
+
+## 2026-12-03 13:14
+- goose-kgm SKILL.md: link references/kgm-entity-schema.md (was unreferenced — S7 orphan) (skills/goose-kgm/SKILL.md)
+- agentfs-eval SKILL.md: S7 row describes the reference-based orphan rule (skills/agentfs-eval/SKILL.md)
+- agentfs-check.sh S7: orphan = not referenced the way its kind is (links from any .md; skill-relative path/basename mention inside the skill); skips ledgers, README.md, skill scripts/ data — USER 155 → 2 real orphans (skills/agentfs-eval/scripts/agentfs-check.sh)
+
+## 2026-12-03 13:12
+- removed crc-coo-config/SKILL 1.md: stale copy of an old agentfs-setup SKILL.md (name: agentfs-setup) committed in the initial commit 86407dc; recoverable from git (skills/crc-coo-config/SKILL 1.md)
+
+## 2026-12-03 11:03
+- regen-indexes.py: scripts index skips __pycache__/ (gitignored bytecode from importing agentfs_contract.py) (skills/agentfs-setup/scripts/regen-indexes.py)
+- agentfs-setup SKILL.md: Index Maintenance section (L0/L1/L2 levels, marker contract, cascade, drift check); list regen-indexes.py and regen-skill-index.py in Supporting Files (skills/agentfs-setup/SKILL.md)
+
+## 2026-12-03 11:02
+- sync-agents-md.sh: soul_seed wrapper logs SOUL.md to the project log.md when seed-soul.sh changed it (template syncs wrote SOUL.md silently → B1 FAIL) (skills/agentfs-setup/scripts/sync-agents-md.sh)
+
+## 2026-12-03 11:01
+- test-pre-push-scan.sh: C13.6/C13.7 — log window since last push (skills/agentfs-setup/scripts/test-pre-push-scan.sh)
+- pre-push-scan.sh Category 10: log window = since the last push (@{upstream} committer time; whole log if never pushed), was today-only (skills/agentfs-setup/scripts/pre-push-scan.sh)
+
+## 2026-12-03 11:00
+- deployment-profiles.md: fix speculative-decoding-tradeoffs link depth (../../../knowledge) (skills/hosted-model-ctl/references/deployment-profiles.md)
+- benchmark-report.md: fix speculative-decoding-tradeoffs link depth (../../../knowledge) (skills/hosted-model-ctl/references/benchmark-report.md)
+- v5-strategy.md: fix link to renamed v5-action-plan.md (skills/agentfs-setup/references/v5-strategy.md)
+- v5-action-plan.md: fix link to renamed v5-strategy.md (skills/agentfs-setup/references/v5-action-plan.md)
+
+## 2026-12-03 10:59
+- agentfs-check.sh S1: strip inline code spans and indented fences (link-syntax examples), expand ~/ to $HOME, skip append-only log.md (skills/agentfs-eval/scripts/agentfs-check.sh)
+
+## 2026-12-03 10:57
+- post-edit.sh: drop the local external-URL filter — audit-index.sh (okf-bundle-index 1.5.1) skips them at the source (skills/agentfs-setup/scripts/post-edit.sh)
+- audit-index.sh: skip external links (scheme://, mailto:) in the broken-link check — they are not bundle files (skills/okf-bundle-index/scripts/audit-index.sh)
+
+## 2026-12-03 10:56
+- post-write-enforce 1.7.0: detect-shell-write.py reads INDEX_MARKER from agentfs_contract.py; None → no index.md exempt (plugins/post-write-enforce/scripts/detect-shell-write.py)
+- post-write-enforce 1.7.0: detect-write.sh reads the marker via agentfs_is_managed_index (agentfs-contract.sh); fail closed (plugins/post-write-enforce/scripts/detect-write.sh)
+- agentfs-behavior.sh B1: managed-index check via agentfs_is_managed_index (agentfs-contract.sh) (skills/agentfs-eval/scripts/agentfs-behavior.sh)
+- pre-push-scan.sh: Category 10 managed-index check via agentfs_is_managed_index (agentfs-contract.sh); fail closed (skills/agentfs-setup/scripts/pre-push-scan.sh)
+- post-write.sh: managed-index check via agentfs_is_managed_index (agentfs-contract.sh); fail closed when the contract is missing (skills/agentfs-setup/scripts/post-write.sh)
+
+## 2026-12-03 10:55
+- regen-skill-index.py: marker prefix read from agentfs-contract.sh via agentfs_contract.py; fail closed when missing (skills/agentfs-setup/scripts/regen-skill-index.py)
+- regen-indexes.py: marker prefix read from agentfs-contract.sh via agentfs_contract.py; exit 2 instead of writing unmarked indexes when the contract is missing (skills/agentfs-setup/scripts/regen-indexes.py)
+
+## 2026-12-03 10:54
+- agentfs-contract-lint.sh: also fail on a hardcoded managed-index marker in *.sh/*.json/*.py (tests excluded) (scripts/agentfs-contract-lint.sh)
+- add agentfs_contract.py: Python view of agentfs-contract.sh (parses export lines; INDEX_MARKER, is_managed_index; None → callers fail closed) (scripts/agentfs_contract.py)
+- agentfs-contract.sh: AGENTFS_INDEX_MARKER + agentfs_is_managed_index (single source for the managed-index marker) (scripts/agentfs-contract.sh)
+
+## 2026-12-03 10:49
+- removed scripts/index.md backup (grouped hand layout; superseded by managed scripts index) (scripts/index.md.bak.20261203_102451)
+- removed plugins/index.md backup (superseded by managed plugins index) (plugins/index.md.bak.20261203_102450)
+
+## 2026-12-03 10:47
+- agentfs-eval SKILL.md: document S8 Managed Index Drift, S9 Root Index Coverage; B1 skips only managed index.md (skills/agentfs-eval/SKILL.md)
+- agentfs-check.sh: S8 Managed Index Drift + S9 Root Index Coverage via regen-indexes.py --check (read-only, WARN; N/A without agentfs-setup) (skills/agentfs-eval/scripts/agentfs-check.sh)
+
+## 2026-12-03 10:43
+- agentfs-behavior.sh B1: exclude index.md only when it carries the agentfs:generated marker; hand-maintained index.md correlated by its (relpath) log trace, not the shared basename (skills/agentfs-eval/scripts/agentfs-behavior.sh)
+
+## 2026-12-03 10:42
+- test-pre-push-scan.sh: Test 13 — index.md post-write coverage (marker skip, (relpath) match, root index candidate) (skills/agentfs-setup/scripts/test-pre-push-scan.sh)
+- pre-push-scan.sh Category 10: index.md skipped only with the agentfs:generated marker; hand-maintained index.md must match its (relpath) in today's log; USER root index.md now a candidate (skills/agentfs-setup/scripts/pre-push-scan.sh)
+
+## 2026-12-03 10:40
+- post-edit.sh: knowledge audit ignores external URLs (scheme://, mailto:) that audit-index.sh reports as broken links (skills/agentfs-setup/scripts/post-edit.sh)
+- post-edit.sh: recursive read-only audit of every knowledge bundle/sub-bundle index (L2), fixed never-matching broken-link parser, warn on root index lint findings (skills/agentfs-setup/scripts/post-edit.sh)
+
+## 2026-12-03 10:37
+- regen-indexes.py: L0 root index lint on full runs (top-level content dir without a row, broken relative link) — warnings only, never writes (skills/agentfs-setup/scripts/regen-indexes.py)
+
+## 2026-12-03 10:32
+- create-profile.sh: register via agentfs-setup regen-indexes.py --only profiles (managed index; replaces sed row insert that never removed deleted profiles) (skills/agentfs-profile/scripts/create-profile.sh)
+- post-write.sh: --deleted also runs post-edit so managed indexes drop the deleted item's row (skills/agentfs-setup/scripts/post-write.sh)
+- regen-indexes.py: profiles generator (one row per */SOUL.md, Updated = SOUL.md mtime); single dispatcher gate — rebuild when items exist or the index is already managed (last-item deletion empties the table) (skills/agentfs-setup/scripts/regen-indexes.py)
+
+## 2026-12-03 10:28
+- post-write-enforce 1.6.0 → 1.7.0: index.md exempt only with the agentfs:generated marker (plugins/post-write-enforce/plugin.json)
+- post-write-enforce 1.7.0: marker cases (managed index exempt, bundle and root index flagged) (plugins/post-write-enforce/tests/detect-shell-write-cases.sh)
+
+## 2026-12-03 10:27
+- post-write-enforce 1.7.0: detect-shell-write.py exempts index.md only with the agentfs:generated marker (plugins/post-write-enforce/scripts/detect-shell-write.py)
+- post-write-enforce 1.7.0: detect-write.sh exempts index.md only with the agentfs:generated marker (plugins/post-write-enforce/scripts/detect-write.sh)
+- post-write.sh: skip index.md only when it carries the agentfs:generated marker; unmarked (hand-maintained) index.md files are logged (skills/agentfs-setup/scripts/post-write.sh)
+- regen-indexes.py: capitalise the first letter of script header descriptions (skills/agentfs-setup/scripts/regen-indexes.py)
+- post-edit.sh: regenerate all managed indexes through regen-indexes.py (was: skills + knowledge hardcoded); knowledge step keeps only the audit (skills/agentfs-setup/scripts/post-edit.sh)
+
+## 2026-12-03 10:26
+- regen-skill-index.py: agentfs:generated marker line, write only when content changes, --check drift mode (exit 3) (skills/agentfs-setup/scripts/regen-skill-index.py)
+- add regen-indexes.py: L1 collection index dispatcher (skills, knowledge, plugins, scripts) with agentfs:generated marker, write-if-changed, --check drift mode (skills/agentfs-setup/scripts/regen-indexes.py)
+
+## 2026-12-02 11:25
+- backfill: USER root index Plugins/Scripts rows repointed to plugins/index.md and scripts/index.md (written ~11:08; post-write.sh skipped it — its exemption covers all index.md, rule text exempts only auto-generated) (index.md)
+- backfill: plugins index created, 4 rows derived from plugin.json (written ~11:08; same post-write skip) (plugins/index.md)
+- backfill: scripts index created, complete 18-script listing (written ~11:08; same post-write skip) (scripts/index.md)
+
 ## 2026-12-01 19:02
 - README: 64 skills; add OpenShift Lightspeed Agentic Runs bundle (README.md)
 

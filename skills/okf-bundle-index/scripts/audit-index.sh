@@ -125,6 +125,8 @@ has_broken=false
 for lp in "${raw_links[@]+"${raw_links[@]}"}"; do
   clean="${lp%%#*}"
   [[ -z "$clean" ]] && continue        # anchor-only link
+  # External references are not bundle files (OKF §5 allows URL links)
+  [[ "$clean" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// || "$clean" == mailto:* ]] && continue
   resolved="$DIR/$clean"
   if [[ ! -e "$resolved" ]]; then
     echo "$lp"

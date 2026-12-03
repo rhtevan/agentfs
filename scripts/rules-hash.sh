@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # rules-hash.sh — Content hash of the behavioural rules in an AGENTS.md.
 #
+# Group: Compliance benchmark
+#
 # Usage:
 #   bash rules-hash.sh [AGENTS_MD]        Print the hash
 #   bash rules-hash.sh --show [AGENTS_MD] Print the canonicalised text

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # run-parallel.sh — sharded parallel compliance campaign (T4/T3/T2 at once).
 #
+# Group: Compliance benchmark
+#
 # Usage:
 #   run-parallel.sh smoke|real [--shards "T4=2,T3=6,T2=4"] [--tiers T4,T3,T2]
 #     smoke : 1 run/test, records into a scratch copy of the profile

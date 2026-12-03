@@ -1,6 +1,8 @@
 #!/bin/bash
 # gather-skill-state.sh — Compute deterministic Tier 1 facts for a skill
 #
+# Group: SDM pipeline
+#
 # Extracts filesystem-verifiable metrics from a skill directory and
 # outputs explicit fact statements that SDM can judge. This solves the
 # context window problem: raw SKILL.md is 3,000-10,000 tokens and too

@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """regen-skill-index.py — Regenerate skills/index.md from SKILL.md metadata.
 
-Usage: python3 regen-skill-index.py <skills_root>
+Usage: python3 regen-skill-index.py <skills_root> [--check]
 
 Scans every immediate subdirectory of <skills_root> for SKILL.md files,
 extracts frontmatter metadata (name, description, tags), validates
 name-directory consistency, and generates an index.md sorted by
 reverse chronological order (newest first).
 
+The index ends with the agentfs:generated marker (post-write.sh skips
+only marked index.md files) and is written only when its content changes.
+--check compares without writing.
+
 Exit codes:
   0 = all checks passed
   1 = warnings found (still generates index)
+  3 = drift (--check: index.md differs from the generated content)
 """
 
 import os
@@ -18,13 +23,29 @@ import re
 import sys
 import datetime
 
+# Marker prefix lives in ~/.agents/scripts/agentfs-contract.sh (single source).
+sys.path.insert(0, os.path.expanduser("~/.agents/scripts"))
+try:
+    from agentfs_contract import INDEX_MARKER
+except ImportError:
+    INDEX_MARKER = None
+if not INDEX_MARKER:
+    # Fail closed: an unmarked generated index would read as hand-maintained.
+    print("ERROR: AGENTFS_INDEX_MARKER not found (~/.agents/scripts/agentfs-contract.sh "
+          "or agentfs_contract.py missing) — refusing to write an unmarked index", file=sys.stderr)
+    sys.exit(2)
+MARKER = (f"{INDEX_MARKER} by regen-skill-index.py — do not edit; "
+          "overwritten on the next post-write -->")
+
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 regen-skill-index.py <skills_root>", file=sys.stderr)
+    args = [a for a in sys.argv[1:] if a != "--check"]
+    check = "--check" in sys.argv[1:]
+    if len(args) < 1:
+        print("Usage: python3 regen-skill-index.py <skills_root> [--check]", file=sys.stderr)
         sys.exit(2)
 
-    skills_root = sys.argv[1]
+    skills_root = args[0]
     if not os.path.isdir(skills_root):
         print(f"ERROR: not a directory: {skills_root}", file=sys.stderr)
         sys.exit(2)
@@ -148,15 +169,28 @@ def main():
     for ts, d, name, tags, desc in entries:
         lines.append(f'| [{name}](./{d}/SKILL.md) | {tags} | {desc} | {ts} |')
 
-    index_path = os.path.join(skills_root, 'index.md')
-    with open(index_path, 'w') as f:
-        f.write('\n'.join(lines) + '\n')
+    lines += ['', MARKER]
+    content = '\n'.join(lines) + '\n'
 
-    print(f'  ✅ Indexed {len(entries)} skills → {index_path}')
+    index_path = os.path.join(skills_root, 'index.md')
+    old = None
+    if os.path.exists(index_path):
+        with open(index_path) as f:
+            old = f.read()
+    drift = False
+    if old == content:
+        print(f'  ✅ Indexed {len(entries)} skills → {index_path} (unchanged)')
+    elif check:
+        print(f'  ❌ Drift: {index_path} differs from the generated content')
+        drift = True
+    else:
+        with open(index_path, 'w') as f:
+            f.write(content)
+        print(f'  ✅ Indexed {len(entries)} skills → {index_path}')
     for w in warnings:
         print(f'  ⚠️  {w}')
 
-    sys.exit(1 if warnings else 0)
+    sys.exit(3 if drift else (1 if warnings else 0))
 
 
 if __name__ == '__main__':

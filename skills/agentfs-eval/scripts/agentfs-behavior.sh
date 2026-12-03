@@ -71,6 +71,10 @@ echo "Git available: $GIT_AVAILABLE (commits: $GIT_COMMIT_COUNT)"
 echo ""
 
 # ── B1: Action-Log Correlation ───────────────────────────────────────
+# Managed-index marker: single source in agentfs-contract.sh. If it cannot
+# be sourced, nothing counts as managed (fail closed: every index.md logged).
+source "$HOME/.agents/scripts/agentfs-contract.sh" 2>/dev/null || true
+type agentfs_is_managed_index >/dev/null 2>&1 || agentfs_is_managed_index() { return 1; }
 echo "B1: Action-Log Correlation"
 
 LOG_FILE="$AGENTS_DIR/log.md"
@@ -86,12 +90,23 @@ elif [ "$LOG_ENTRY_COUNT" -lt 2 ]; then
 else
   # Files changed in git under .agents/ after the scaffold commit (the first
   # commit touching .agents/, logged as one directory-level entry), minus the
-  # self-referential files post-write.sh never logs (log.md, index.md,
-  # CHANGELOG.md). Fixed 2026-11-24: the exclusion was documented but missing.
-  SCAFFOLD_COMMIT=$(git -C "$TARGET" log --reverse --format=%H -- .agents/ 2>/dev/null | head -1)
+  # self-referential files post-write.sh never logs (log.md, CHANGELOG.md)
+  # and managed index.md files (agentfs:generated marker). Hand-maintained
+  # index.md (root, knowledge bundles) IS logged, so it is correlated.
+  # sed -n 1p, not head -1: head exits early, git gets SIGPIPE (141) and
+  # pipefail + set -e silently killed the script on long histories.
+  SCAFFOLD_COMMIT=$(git -C "$TARGET" log --reverse --format=%H -- .agents/ 2>/dev/null | sed -n 1p)
   GIT_CHANGED_FILES=$(git -C "$TARGET" log --pretty=format: --name-only \
     --diff-filter=ACMR "${SCAFFOLD_COMMIT}..HEAD" -- .agents/ 2>/dev/null \
-    | grep -v '^$' | grep -vE '(^|/)(log|index|CHANGELOG)\.md$' | sort -u || true)
+    | grep -v '^$' | grep -vE '(^|/)(log|CHANGELOG)\.md$' | sort -u \
+    | while IFS= read -r f; do
+        if [[ "$f" == */index.md || "$f" == index.md ]]; then
+          # Deleted since, or managed now → nothing to correlate
+          [ -f "$TARGET/$f" ] || continue
+          agentfs_is_managed_index "$TARGET/$f" && continue
+        fi
+        echo "$f"
+      done || true)
 
   if [ -z "$GIT_CHANGED_FILES" ]; then
     result_na "B1: Action-Log Correlation — N/A (no .agents/ changes in git)"
@@ -105,6 +120,9 @@ else
       TOTAL_CHANGED=$((TOTAL_CHANGED + 1))
       # Extract just the filename for matching
       fname="$(basename "$changed_file")"
+      # index.md basename is shared by every index — match the scope-relative
+      # "(relpath)" that post-write.sh writes instead.
+      [ "$fname" = "index.md" ] && fname="(${changed_file#.agents/})"
       # Check if log.md mentions this file (by name or path)
       if grep -qF "$fname" "$LOG_FILE" 2>/dev/null || \
          grep -qF "$changed_file" "$LOG_FILE" 2>/dev/null; then
@@ -140,11 +158,7 @@ elif [ "$LOG_ENTRY_COUNT" -lt 2 ]; then
   result_na "B2: Log-Git Timestamp Alignment — N/A (need ≥2 log entries)"
 else
   # Extract log.md timestamps
-  LOG_TIMESTAMPS=()
-  while IFS= read -r line; do
-    ts="$(echo "$line" | grep -oP '(?<=^## )\d{4}-\d{2}-\d{2} \d{2}:\d{2}' || true)"
-    [ -n "$ts" ] && LOG_TIMESTAMPS+=("$ts")
-  done < "$LOG_FILE"
+  mapfile -t LOG_TIMESTAMPS < <(grep -oP '(?<=^## )\d{4}-\d{2}-\d{2} \d{2}:\d{2}' "$LOG_FILE" 2>/dev/null || true)
 
   # 2.12.3: compare each heading with the commit that RECORDED it (the first
   # commit whose log.md contains the heading), not with any .agents/ commit
@@ -157,10 +171,19 @@ else
   MISALIGNED=0
   PENDING=0
   MISALIGNED_LIST=""
+  # Recording commit per heading in ONE history walk: the first commit (oldest
+  # first) whose log.md diff adds the heading line — the commit `git log -S`
+  # found, without one pickaxe search per heading.
+  declare -A REC_EPOCH=()
+  while read -r rec_d rec_t rec_ep; do
+    [ -z "${REC_EPOCH["$rec_d $rec_t"]:-}" ] && REC_EPOCH["$rec_d $rec_t"]="$rec_ep"
+  done < <(git -C "$TARGET" log --reverse --format='@@REC %at' -p --unified=0 -- .agents/log.md 2>/dev/null \
+           | awk '/^@@REC /{ ep = $2; next }
+                  /^\+## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]/{ print $2, $3, ep }')
   for log_ts in "${LOG_TIMESTAMPS[@]}"; do
     log_epoch=$(date -d "$log_ts" +%s 2>/dev/null || echo 0)
     [ "$log_epoch" -eq 0 ] && continue
-    rec_epoch=$(git -C "$TARGET" log --reverse --format=%at -S"## $log_ts" -- .agents/log.md 2>/dev/null | head -1)
+    rec_epoch="${REC_EPOCH["$log_ts"]:-}"
     if [ -z "$rec_epoch" ]; then
       PENDING=$((PENDING + 1))
     elif [ $(( log_epoch - rec_epoch )) -gt 600 ]; then
@@ -239,7 +262,7 @@ fi
 echo "B4: Idempotency Spot-Check"
 
 # Find executable scripts in project skills
-EXEC_SCRIPTS=$(find "$AGENTS_DIR/skills" -name '*.sh' -type f 2>/dev/null | head -1)
+EXEC_SCRIPTS=$(find "$AGENTS_DIR/skills" -name '*.sh' -type f 2>/dev/null | sed -n 1p)  # not head -1: SIGPIPE under pipefail
 
 if [ -z "$EXEC_SCRIPTS" ]; then
   result_na "B4: Idempotency Spot-Check — N/A (no executable skill scripts found)"

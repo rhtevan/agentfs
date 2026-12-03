@@ -2,6 +2,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-03 13:14 | v1.8.7 — goose-kgm SKILL.md: link references/kgm-entity-schema.md (was unreferenced — S7 orphan) |
 | 2026-11-23 10:04 | v1.8.6 — reindex-kgm.sh: table concept links accepted with or without leading `./` (bare `file.md` rows were silently dropped: context-engineering 12, executable-specification-first 2); summary column chosen by header name (Description/Summary/Topic) with fallback to the column after the link (agentfs-kgm-skill-dispatch indexed filenames, agentfs-engineering-evolution indexed types); exact `./` prefix strip replaces `lstrip('./')` character-set strip. KnowledgeConcept entities 86 → 100, none lost; reindex-kgm.sh: table concept links with or without ./, summary column by header; goose-kgm 1.8.6 version bump |
 | 2026-11-20 00:26 | v1.8.5 — reindex-kgm.sh: atomic combined-index swap (temp file + rename) so running servers never read a partial index |
 | 2026-11-20 00:18 | v1.8.4 — goose-kgm 1.8.4: manage_extensions and goose CLI paths live-tested; Known Issues section (one server per session, server lifetime follows session) |

@@ -1,7 +1,7 @@
 # AgentFS v5 Enhancement Strategy
 
 > Version: 3 — 2026-08-31
-> Status: Strategy approved. Action plan: [agentfs-v5-action-plan.md](./agentfs-v5-action-plan.md)
+> Status: Strategy approved. Action plan: [agentfs-v5-action-plan.md](./v5-action-plan.md)
 
 ## Problem Statement
 

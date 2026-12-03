@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # t4-score-call.sh — T4 drop-in for sdm-call.sh (F30, decided 2026-11-24).
 #
+# Group: SDM pipeline
+#
 # Answers SystemOne-format questions with a T4 model of a DIFFERENT family
 # from the one that writes the AgentFS prose (Claude), to avoid self-grading
 # bias. Same interface and response shape as sdm-call.sh, so sdm-evaluate.sh

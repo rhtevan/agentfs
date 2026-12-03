@@ -1,6 +1,8 @@
 #!/bin/bash
 # qoo-report.sh — Portfolio QOO Dashboard
 #
+# Group: Observability
+#
 # Reads all scores.yaml files and produces a portfolio-level report.
 #
 # Usage:

@@ -242,22 +242,17 @@ if [[ -f "$AGENTS_MD" ]]; then
   fi
 fi
 
-# Register the profile in profiles/index.md (reverse chronological — newest first)
-PROFILES_INDEX="$AGENTS/profiles/index.md"
-if [[ -f "$PROFILES_INDEX" ]]; then
-  if ! grep -q "| $PROFILE_NAME " "$PROFILES_INDEX"; then
-    NOW=$(date '+%Y-%m-%d %H:%M')
-    NEW_ROW="| $PROFILE_NAME | [SOUL.md](./$PROFILE_NAME/SOUL.md) | [memories/](./$PROFILE_NAME/memories/MEMORY.md) · [USER.md](./$PROFILE_NAME/memories/USER.md) | $NOW |"
-    # Insert after the table header separator (---|---) to keep newest first
-    HEADER_SEP=$(grep -n '^|---' "$PROFILES_INDEX" | head -1 | cut -d: -f1)
-    if [[ -n "$HEADER_SEP" ]]; then
-      sed -i "${HEADER_SEP}a\\${NEW_ROW}" "$PROFILES_INDEX"
-      # Update the profile count in the summary line
-      PROFILE_COUNT=$(awk '/^\|[[:space:]]*[a-z]/ {n++} END {print n+0}' "$PROFILES_INDEX")
-      sed -i "s/^> [0-9]* profile/> $PROFILE_COUNT profile/" "$PROFILES_INDEX"
-      echo "  ✓ Registered in profiles/index.md"
-    fi
+# Register the profile in profiles/index.md — a managed index regenerated
+# from profiles/*/SOUL.md by agentfs-setup regen-indexes.py (newest first;
+# deleted profiles drop out on the next post-write).
+REGEN_INDEXES="$HOME/.agents/skills/agentfs-setup/scripts/regen-indexes.py"
+if [[ -f "$REGEN_INDEXES" ]]; then
+  if python3 "$REGEN_INDEXES" "$AGENTS" --only profiles >/dev/null \
+     && grep -q "| $PROFILE_NAME |" "$AGENTS/profiles/index.md" 2>/dev/null; then
+    echo "  ✓ Registered in profiles/index.md (regenerated)"
   else
-    echo "  ℹ Profile already registered in profiles/index.md"
+    echo "  ⚠ profiles/index.md regeneration did not list $PROFILE_NAME — run post-write.sh"
   fi
+else
+  echo "  ⚠ regen-indexes.py not found (agentfs-setup) — profiles/index.md not updated"
 fi

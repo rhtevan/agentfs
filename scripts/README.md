@@ -28,7 +28,17 @@ AGENTS.md rule scripts (`checkpoint.sh`, `post-write.sh`) remain in
 | `run-parallel.sh` | `smoke\|real [--shards "T4=2,T3=6,T2=4"] [--tiers ...]` — dry-run gate, per-tier work queue across N workers with isolated project/sandbox copies, merge, regrade, record |
 | `update-compliance.sh` | Records results into `compliance-profile.yaml` (`--tier Tx`, `--dry-run` gate, `--check`) |
 | `rules-hash.sh` | Hashes the AGENTS.md `## Rules` + `## Signal Dispatch` sections |
-| `agentfs-contract.sh` | Sourced, not executed. Single source of the KGM names: config key, display `name`, derived tool prefix (goose builds the prefix from `name`) |
-| `agentfs-contract-lint.sh` | Fails if the KGM key literal appears in `plugins/`, `scripts/`, `skills/` outside the contract |
 
 Endpoint contract: [`skills/schemas/sdm-endpoint.md`](../skills/schemas/sdm-endpoint.md).
+
+## Contract & sync
+
+| Script | Purpose |
+|--------|---------|
+| `agentfs-contract.sh` | Sourced, not executed. Single source of external names AgentFS depends on — the KGM names: config key, display `name`, derived tool prefix (goose builds the prefix from `name`) — and the managed-index marker (`AGENTFS_INDEX_MARKER`, `agentfs_is_managed_index`) |
+| `agentfs_contract.py` | Python view of the contract: parses its `export NAME="value"` lines (`INDEX_MARKER`, `is_managed_index`); `None` when missing, callers fail closed |
+| `agentfs-contract-lint.sh` | Fails if a contract literal is hardcoded outside the contract: the KGM key (`*.sh`, `*.json`) or the index marker (`*.sh`, `*.json`, `*.py`; tests excluded) in `plugins/`, `scripts/`, `skills/` |
+| `sync-readme-version.sh` | Keeps the USER README's version references in step with the agentfs-setup template version (run by `sync-agents-md.sh`) |
+
+Each script's `# Group:` header tag sections the generated [index.md](./index.md).
+

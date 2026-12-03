@@ -72,3 +72,11 @@
   `plugins/plab-jail/tests/test-jail.sh`. It proves the jail blocks
   `git remote add` inside a sandbox; `x/y` is a placeholder, not an
   account or repository. Accepted by the user 2026-11-25.
+- The one-letter test identity at the example.com domain set via `git config user.email` in
+  the Test 13 sandbox repos (`c13_repo`) of
+  `skills/agentfs-setup/scripts/test-pre-push-scan.sh`. `example.com`
+  is reserved for documentation and testing by RFC 2606 and reaches
+  nobody; the throwaway repos need some committer identity. Only
+  example.com / example.org / example.net addresses in test files are
+  allowed — any other email is still a finding. Accepted by the user
+  2026-12-03.

@@ -2,6 +2,8 @@
 # update-compliance.sh — Run AGENTS.md rule benchmarks for one model tier
 # and record the results in compliance-profile.yaml.
 #
+# Group: Compliance benchmark
+#
 # Usage:
 #   update-compliance.sh --tier T2                 (tier representative from profile)
 #   update-compliance.sh --tier T3 --runs 5

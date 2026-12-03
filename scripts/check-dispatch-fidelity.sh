@@ -1,6 +1,8 @@
 #!/bin/bash
 # check-dispatch-fidelity.sh — Dispatch chain fidelity checker
 #
+# Group: Compliance benchmark
+#
 # Validates that a goose run output shows correct dispatch behavior:
 #   Level 1 (Presence):   search_nodes appears in output
 #   Level 2 (Invocation): search_nodes was called with correct params and succeeded

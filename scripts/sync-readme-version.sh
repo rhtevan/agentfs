@@ -2,6 +2,8 @@
 # sync-readme-version.sh — Keep the USER README's version references in
 # step with the agentfs-setup template version.
 #
+# Group: Contract & sync
+#
 # Usage:
 #   bash sync-readme-version.sh [--dry-run] [README]
 #

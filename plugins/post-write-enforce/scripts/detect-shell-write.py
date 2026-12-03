@@ -32,7 +32,15 @@ import subprocess
 import sys
 import time
 
-EXEMPT = {"log.md", "index.md", "CHANGELOG.md"}
+EXEMPT = {"log.md", "CHANGELOG.md"}
+# 1.7.0: index.md is exempt only when it carries the managed-index marker.
+# The marker text lives in ~/.agents/scripts/agentfs-contract.sh; when it
+# cannot be read, INDEX_MARKER is None and no index.md is exempt (fail closed).
+sys.path.insert(0, os.path.expanduser("~/.agents/scripts"))
+try:
+    from agentfs_contract import INDEX_MARKER
+except ImportError:
+    INDEX_MARKER = None
 SEPS = {";", "&&", "||", "|", "&", "\n"}
 REDIRS = {">", ">>", ">|", "&>", "&>>"}
 # python-ish write indicators inside a -c string or heredoc body
@@ -64,7 +72,19 @@ def in_agents(path):
     rest = parts[parts.index(".agents") + 1:]
     if not rest or any(p.startswith(".") for p in rest):
         return False
-    return parts[-1] not in EXEMPT and not re.search(r"\.(lock|tmp|bak[^/]*)$", parts[-1])
+    if parts[-1] in EXEMPT or (parts[-1] == "index.md" and is_managed_index(path)):
+        return False
+    return not re.search(r"\.(lock|tmp|bak[^/]*)$", parts[-1])
+
+
+def is_managed_index(path):
+    if not INDEX_MARKER:
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return INDEX_MARKER in f.read()
+    except OSError:
+        return False
 
 
 def inplace_files(prog, args):

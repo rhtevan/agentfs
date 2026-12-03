@@ -1,6 +1,8 @@
 #!/bin/bash
 # benchmark.sh v2 — AgentFS skill operability test harness
 #
+# Group: Compliance benchmark
+#
 # Runs test cases against a specified model via goose run CLI.
 # Captures output, checks pass criteria, produces a summary report.
 #

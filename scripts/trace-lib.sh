@@ -1,6 +1,8 @@
 #!/bin/bash
 # trace-lib.sh — Agent-agnostic execution trace capture for Observable Skills
 #
+# Group: Observability
+#
 # Source this file in any skill script to enable trace capture.
 # Traces are written as JSONL to the file specified by AGENTFS_TRACE.
 #

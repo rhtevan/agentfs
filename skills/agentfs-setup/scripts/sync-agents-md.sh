@@ -74,6 +74,28 @@ AGENTS="$PROJECT_DIR/AGENTS.md"
 # Runs on EVERY exit path (initial seed, already-up-to-date, synced):
 # before F6 (2026-11-17) it ran only after a real sync, so the warning
 # fired once and was never repeated while the profile stayed stale.
+# soul_seed SEED SOUL — run seed-soul.sh and log the write when SOUL.md
+# changed. seed-soul.sh writes silently, so template syncs left SOUL.md
+# edits out of log.md (agentfs-eval B1 failed on a project after the
+# 7.15.0 Principles sync). Logged through merge-log-entry.sh, the single
+# log writer. Returns seed-soul.sh's exit code unchanged (set -e callers
+# behave as before).
+soul_seed() {
+  local seed="$1" soul="$2" before after rc=0 log_file
+  before="$(sha256sum "$soul" 2>/dev/null | cut -d' ' -f1 || true)"
+  bash "$seed" "$soul" || rc=$?
+  after="$(sha256sum "$soul" 2>/dev/null | cut -d' ' -f1 || true)"
+  log_file="$(dirname "$soul")/log.md"
+  if [[ -n "$after" && "$before" != "$after" && -f "$log_file" ]]; then
+    local what="synced to template v${TEMPLATE_VERSION:-unknown}"
+    [[ -z "$before" ]] && what="seeded from template v${TEMPLATE_VERSION:-unknown}"
+    bash "$SCRIPT_DIR/merge-log-entry.sh" "$log_file" \
+      "- SOUL.md $what (sync-agents-md.sh → seed-soul.sh), scope: project (SOUL.md)" >/dev/null \
+      || echo "[sync-agents-md] WARNING: SOUL.md change not logged to $log_file" >&2
+  fi
+  return $rc
+}
+
 compliance_staleness_check() {
   # Semantic change control (2026-11-18): no hash comparison, no STALE
   # verdict. A version move is only a prompt to classify the rules diff
@@ -125,14 +147,14 @@ elif [[ "$CURRENT_VERSION" == "$TEMPLATE_VERSION" ]]; then
     if [[ ! -f "$SOUL_PATH" ]]; then
       echo ""
       echo "[sync-agents-md] ⚠️  SOUL.md missing — seeding with v6 template."
-      bash "$SEED_SOUL_EARLY" "$SOUL_PATH"
+      soul_seed "$SEED_SOUL_EARLY" "$SOUL_PATH"
       echo "[sync-agents-md] SOUL_ACTION_REQUIRED path=$SOUL_PATH"
       echo ""
     elif bash "$SEED_SOUL_EARLY" "$SOUL_PATH" --format-only >/dev/null 2>&1; then
-      bash "$SEED_SOUL_EARLY" "$SOUL_PATH"
+      soul_seed "$SEED_SOUL_EARLY" "$SOUL_PATH"
     else
       echo ""
-      bash "$SEED_SOUL_EARLY" "$SOUL_PATH"
+      soul_seed "$SEED_SOUL_EARLY" "$SOUL_PATH"
       echo ""
     fi
   fi
@@ -227,18 +249,18 @@ if [[ ! -f "$SEED_SOUL" ]]; then
 elif [[ ! -f "$SOUL_PATH" ]]; then
   echo ""
   echo "[sync-agents-md] ⚠️  SOUL.md missing — seeding with v6 template."
-  bash "$SEED_SOUL" "$SOUL_PATH"
+  soul_seed "$SEED_SOUL" "$SOUL_PATH"
   echo "[sync-agents-md] SOUL_ACTION_REQUIRED path=$SOUL_PATH"
   echo ""
 else
   # Check format and sync
   if bash "$SEED_SOUL" "$SOUL_PATH" --format-only >/dev/null 2>&1; then
     # Already v6 format — sync template section
-    bash "$SEED_SOUL" "$SOUL_PATH"
+    soul_seed "$SEED_SOUL" "$SOUL_PATH"
   else
     # Old format or stub — migrate
     echo ""
-    bash "$SEED_SOUL" "$SOUL_PATH"
+    soul_seed "$SEED_SOUL" "$SOUL_PATH"
     echo ""
   fi
 fi

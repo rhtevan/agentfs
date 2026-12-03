@@ -11,7 +11,8 @@
 #   modified-file   Path to the file that was written/edited (or deleted)
 #   description     What changed (will be bullet-prefixed if not already)
 #   --version <ver> Optional: version string for skill changelog entry
-#   --deleted       File was deleted — skip existence checks, log only
+#   --deleted       File was deleted — skip existence checks and changelog;
+#                   log, then run post-edit (managed indexes drop the row)
 #
 # Behaviour:
 #   1. Detects scope (USER vs PROJECT vs knowledge bundle)
@@ -19,8 +20,9 @@
 #   3. Calls merge-changelog-entry.sh if file is under skills/*/ and --version given
 #   4. Calls post-edit.sh for the detected scope
 #
-# Self-referential files (log.md, CHANGELOG.md, index.md) are skipped
-# to avoid infinite loops or noise from auto-generated content.
+# Self-referential files (log.md, CHANGELOG.md) are skipped to avoid
+# infinite loops. index.md is skipped only when it carries the
+# agentfs:generated marker (managed index); unmarked ones are logged.
 #
 # Exit codes:
 #   0 = success
@@ -60,6 +62,10 @@ USER_ROOT="$(realpath -m "${HOME}/.agents")"
 PROJECT_ROOT="$(realpath -m "./.agents")"
 
 # ── Skip self-referential files ────────────────────────────────────
+# Managed-index marker: single source in agentfs-contract.sh. If it cannot
+# be sourced, nothing counts as managed (fail closed: every index.md logged).
+source "$HOME/.agents/scripts/agentfs-contract.sh" 2>/dev/null || true
+type agentfs_is_managed_index >/dev/null 2>&1 || agentfs_is_managed_index() { return 1; }
 BASENAME="$(basename "$ABS_FILE")"
 case "$BASENAME" in
   log.md)
@@ -71,8 +77,15 @@ case "$BASENAME" in
     exit 0
     ;;
   index.md)
-    echo "[post-write] Skipping auto-generated file: $BASENAME"
-    exit 0
+    # Auto-generated = carries the agentfs:generated marker written by
+    # regen-indexes.py / regen-skill-index.py (AGENTS.md Rule 6 exempts only
+    # auto-generated index.md). Unmarked index.md files — root index,
+    # knowledge bundle indexes — are hand-maintained and are logged.
+    if agentfs_is_managed_index "$ABS_FILE"; then
+      echo "[post-write] Skipping auto-generated file: $BASENAME (agentfs:generated marker)"
+      exit 0
+    fi
+    echo "[post-write] $BASENAME has no agentfs:generated marker — hand-maintained, logging"
     ;;
 esac
 
@@ -143,7 +156,9 @@ fi
 # Strip bullet prefix for changelog (table row, not a list)
 CHANGELOG_DESCRIPTION="${DESCRIPTION#- }"
 
-# ── Deleted mode: log only, skip changelog and post-edit ──────────
+# ── Deleted mode: log, skip changelog, run post-edit ──────────────
+# post-edit regenerates the managed indexes so the deleted item's row
+# disappears (a deletion is a change to the collection like any other).
 if $DELETED; then
   for log in "${LOGS[@]}"; do
     log_dir="$(dirname "$log")"
@@ -154,6 +169,8 @@ if $DELETED; then
     echo "[post-write] Logging deletion to $log"
     bash "$SCRIPT_DIR/merge-log-entry.sh" "$log" "$LOG_DESCRIPTION"
   done
+  echo "[post-write] Running post-edit checks ($POST_EDIT_FLAG)"
+  bash "$SCRIPT_DIR/post-edit.sh" "$POST_EDIT_FLAG"
   echo "[post-write] ✓ Deletion logged (scope: $SCOPE)"
   exit 0
 fi

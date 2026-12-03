@@ -1,6 +1,8 @@
 #!/bin/bash
 # sdm-evaluate.sh — Evaluate a skill or execution trace against a schema
 #
+# Group: SDM pipeline
+#
 # Usage:
 #   sdm-evaluate.sh <target> <schema.yaml>
 #

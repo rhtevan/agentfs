@@ -314,6 +314,30 @@ in When/Do prose format, ordered by operational frequency:
 | Memories | — | `.agents/memories/` |
 | Workspace | — | `AGENTS.md` |
 
+## Index Maintenance
+
+Every non-meta directory has an `index.md`. Three levels, one owner each:
+
+| Level | Index | Owner | Written by | Logged (Rule 6) |
+|-------|-------|-------|-----------|-----------------|
+| L0 | Root `index.md` | Human / agent | By hand | Yes |
+| L1 | `skills/`, `knowledge/`, `plugins/`, `scripts/`, `profiles/` | `scripts/regen-indexes.py` | Generated on every `post-write.sh` → `post-edit.sh` | No (managed) |
+| L2 | Knowledge bundle and sub-bundle indexes | okf-bundle-* skills | By the okf skills | Yes |
+
+- **Managed = marked.** A generated index carries a line starting with
+  `$AGENTFS_INDEX_MARKER` (`~/.agents/scripts/agentfs-contract.sh`,
+  single source; Python reads it through `scripts/agentfs_contract.py`).
+  post-write.sh, the post-write-enforce plugin, pre-push-scan.sh and
+  agentfs-eval B1 skip only marked `index.md` files. Do not hand-edit a
+  marked index — the next post-write overwrites it.
+- **Cascade.** `post-write.sh <file>` (and `--deleted`) → `post-edit.sh` →
+  `regen-indexes.py` regenerates every L1 index in scope (write only on
+  change), lints L0 (warns: missing row, broken link), and audits all L2
+  indexes read-only (gaps → `load_skill(name: "okf-bundle-index")`).
+- **Drift.** `python3 scripts/regen-indexes.py <agents_root> --check`
+  exits 3 on drift without writing. agentfs-eval S8 (drift) and S9 (root
+  coverage) report it as WARN.
+
 ## Script Input/Output Conventions
 
 ### `merge-log-entry.sh`
@@ -351,6 +375,8 @@ bash merge-changelog-entry.sh ~/.agents/skills/my-skill/CHANGELOG.md "1.1.0" "Ad
 - `scripts/sync-agents-md.sh` → `load_skill(name: "agentfs-setup/scripts/sync-agents-md.sh")`
 - `scripts/verify-setup.sh` → `load_skill(name: "agentfs-setup/scripts/verify-setup.sh")`
 - `scripts/static-sheet-status.sh` → `load_skill(name: "agentfs-setup/scripts/static-sheet-status.sh")`
+- `scripts/regen-indexes.py` → `load_skill(name: "agentfs-setup/scripts/regen-indexes.py")`
+- `scripts/regen-skill-index.py` → `load_skill(name: "agentfs-setup/scripts/regen-skill-index.py")`
 - `references/design-spec.md` → `load_skill(name: "agentfs-setup/references/design-spec.md")`
 - `references/filesystem-integrity.md` → `load_skill(name: "agentfs-setup/references/filesystem-integrity.md")`
 

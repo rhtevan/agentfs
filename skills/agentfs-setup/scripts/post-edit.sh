@@ -12,7 +12,8 @@
 #   --all      Check both scopes (default)
 #
 # What it does:
-#   1. Regenerate skills/index.md (if skills exist in scope)
+#   1. Regenerate managed indexes via regen-indexes.py (skills/,
+#      knowledge/, plugins/, scripts/ — whichever exist in scope)
 #   2. Validate log.md comment-line anchors
 #   3. Detect unlogged skill modifications (log drift)
 #   4. Report results
@@ -48,38 +49,32 @@ info()  { echo "  ✅ $*"; }
 warn()  { echo "  ⚠️  $*"; ISSUES=$((ISSUES + 1)); }
 action() { echo "  🔧 $*"; ACTIONS=$((ACTIONS + 1)); }
 
-# ── Skills index regeneration ──────────────────────────────────────
-# Implements skill-index logic: scan for SKILL.md, extract metadata,
-# generate index.md sorted by reverse chronological order.
-regen_skills_index() {
-  local skills_root="$1"
+# ── Managed (L1 collection) index regeneration ─────────────────────
+# One dispatcher owns every managed index: skills/, knowledge/,
+# plugins/, scripts/ (regen-indexes.py registry). Each managed index
+# ends with the agentfs:generated marker and is written only when its
+# content changes. Root index.md and knowledge bundle internals are
+# hand-maintained (unmarked) and are not touched here.
+regen_managed_indexes() {
+  local agents_root="$1"
   local scope_label="$2"
 
-  if [[ ! -d "$skills_root" ]]; then
-    return
+  [[ -d "$agents_root" ]] || return 0
+  echo "[$scope_label] Regenerating managed indexes (regen-indexes.py)..."
+  local script_dir out
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  out="$(python3 "${script_dir}/regen-indexes.py" "$agents_root" 2>&1 || true)"
+  [[ -n "$out" ]] && echo "$out"
+  # L0 root index is hand-maintained: surface its lint findings as issues
+  if grep -q 'root index:' <<<"$out"; then
+    warn "[$scope_label] Root index.md gaps — edit it by hand, then run post-write.sh on it"
   fi
-
-  # Count skills
-  local skill_count=0
-  for d in "$skills_root"/*/; do
-    [[ -f "${d}SKILL.md" ]] && skill_count=$((skill_count + 1))
-  done
-
-  if [[ $skill_count -eq 0 ]]; then
-    return
-  fi
-
-  echo "[$scope_label] Regenerating skills/index.md ($skill_count skills)..."
-
-  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  python3 "${SCRIPT_DIR}/regen-skill-index.py" "$skills_root" || true
 }
 
-# ── Knowledge index regen + audit ──────────────────────────────────
-# Parallel to regen_skills_index: regenerate the top-level knowledge
-# index.md using rebuild-index.sh (reverse-chronological by mtime),
-# then audit for missing/broken entries.
-regen_knowledge_index() {
+# ── Knowledge index audit ──────────────────────────────────────────
+# Regeneration moved to regen-indexes.py; this audits the bundles for
+# missing/broken entries.
+audit_knowledge_index() {
   local knowledge_root="$1"
   local scope_label="$2"
 
@@ -97,18 +92,6 @@ regen_knowledge_index() {
     return
   fi
 
-  # Regenerate index.md if rebuild-index.sh exists
-  local rebuild_script
-  rebuild_script="${HOME}/.agents/skills/okf-bundle-index/scripts/rebuild-index.sh"
-  if [[ -f "$rebuild_script" ]]; then
-    echo "[$scope_label] Regenerating knowledge/index.md ($bundle_count bundles)..."
-    local new_index
-    new_index="$(bash "$rebuild_script" "$knowledge_root" "Knowledge" 2>/dev/null)"
-    if [[ -n "$new_index" ]]; then
-      echo "$new_index" > "$knowledge_root/index.md"
-    fi
-  fi
-
   # Audit for missing/broken entries
   local audit_script
   audit_script="${HOME}/.agents/skills/okf-bundle-index/scripts/audit-index.sh"
@@ -117,20 +100,33 @@ regen_knowledge_index() {
     return
   fi
 
-  echo "[$scope_label] Auditing knowledge index ($bundle_count bundles)..."
+  # Read-only audit of the top-level index AND every bundle / sub-bundle
+  # index (L2 is owned by the okf skills — detected here, never rewritten).
+  # Reserved directories (okf-bundle-index RESERVED) and dot-paths skipped.
+  echo "[$scope_label] Auditing knowledge indexes ($bundle_count bundles, recursive)..."
 
-  local audit_output
-  audit_output="$(bash "$audit_script" "$knowledge_root" 2>&1)"
+  local idx d r audit_output broken missing findings="" dir_count=0
+  while IFS= read -r idx; do
+    r="${idx#"$knowledge_root"}"
+    [[ "$r" =~ /\. ]] && continue
+    [[ "$r" =~ /(assets|samples|references|scripts|templates|archive)/ ]] && continue
+    d="$(dirname "$idx")"
+    dir_count=$((dir_count + 1))
+    audit_output="$(bash "$audit_script" "$d" 2>&1 || true)"
+    # Lines between '--- BROKEN LINKS ---' and the next '--- ' heading
+    # (audit-index.sh ≥ okf-bundle-index 1.5.1 skips external URLs itself)
+    broken="$(awk '/^--- BROKEN LINKS ---/{s=1;next} /^--- /{s=0} s && NF && $0!="(none)"' <<<"$audit_output")"
+    missing="$(grep -E '^(CONCEPT|SUB-BUNDLE)\|' <<<"$audit_output" | cut -d'|' -f2 || true)"
+    r="knowledge${d#"$knowledge_root"}/"
+    [[ -n "$broken" ]]  && findings+="    $r broken link(s): $(paste -sd' ' <<<"$broken")\n"
+    [[ -n "$missing" ]] && findings+="    $r missing entr(y/ies): $(paste -sd' ' <<<"$missing")\n"
+  done < <(find "$knowledge_root" -name index.md -type f | sort)
 
-  local broken missing
-  broken="$(echo "$audit_output" | grep -c '^[^(]' | grep -A999 'BROKEN LINKS' | grep -v 'BROKEN LINKS\|(none)' || true)"
-  missing="$(echo "$audit_output" | grep '^CONCEPT\|^SUB-BUNDLE' || true)"
-
-  if [[ -n "$missing" ]]; then
-    warn "[$scope_label/knowledge] Missing index entries found — run: load_skill(name: \"okf-bundle-index\")"
-    echo "$missing" | head -5 | sed 's/^/    /'
+  if [[ -n "$findings" ]]; then
+    warn "[$scope_label/knowledge] Index gaps found — run: load_skill(name: \"okf-bundle-index\")"
+    echo -e "$findings" | sed '/^$/d' | head -20
   else
-    info "[$scope_label/knowledge] All bundles indexed ($bundle_count bundles)"
+    info "[$scope_label/knowledge] All $dir_count knowledge indexes complete ($bundle_count bundles)"
   fi
 }
 
@@ -226,8 +222,8 @@ if $CHECK_USER; then
   USER_ROOT="${HOME}/.agents"
   if [[ -d "$USER_ROOT" ]]; then
     echo "[USER] Checking ~/.agents/"
-    regen_skills_index "$USER_ROOT/skills" "USER"
-    regen_knowledge_index "$USER_ROOT/knowledge" "USER"
+    regen_managed_indexes "$USER_ROOT" "USER"
+    audit_knowledge_index "$USER_ROOT/knowledge" "USER"
     # Conditional KGM reindex (only when KGM extension is enabled)
     KGM_REINDEX="$USER_ROOT/skills/goose-kgm/scripts/reindex-kgm.sh"
     if [[ -f "$KGM_REINDEX" ]]; then
@@ -244,7 +240,7 @@ if $CHECK_PROJECT; then
   PROJECT_ROOT="./.agents"
   if [[ -d "$PROJECT_ROOT" ]]; then
     echo "[PROJECT] Checking ./.agents/"
-    regen_skills_index "$PROJECT_ROOT/skills" "PROJECT"
+    regen_managed_indexes "$PROJECT_ROOT" "PROJECT"
     check_log_anchor "./.agents/log.md" "PROJECT"
     check_log_drift "$PROJECT_ROOT/skills" "./.agents/log.md" "PROJECT"
     echo

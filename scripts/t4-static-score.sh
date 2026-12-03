@@ -2,6 +2,8 @@
 # t4-static-score.sh — Calibrated T4 scoring of the base skill's static record
 # while SDM is unavailable (F30, option C, decided 2026-11-24).
 #
+# Group: SDM pipeline
+#
 # Runs sdm-evaluate.sh N times with the T4 drop-in backend (t4-score-call.sh,
 # a model family different from the prose author), keeps the MEDIAN run by
 # aggregate score and reports per-dimension agreement (share of runs that gave

@@ -290,7 +290,7 @@ on the same Skupper VAN link, multiplexed by routing key.
 > requires 18.4 GB for CUDA graph capture workspace — a fixed allocation that
 > cannot be reduced via context, batch, or memory utilization tuning. On L4 GPUs
 > (23 GB), this exceeds available VRAM after model weights (13 GB). See
-> [speculative-decoding-tradeoffs.md](../../../../knowledge/llm-inference-constrained-gpu/speculative-decoding-tradeoffs.md)
+> [speculative-decoding-tradeoffs.md](../../../knowledge/llm-inference-constrained-gpu/speculative-decoding-tradeoffs.md)
 > and the D3 deployment knowledge concept for full analysis.
 
 > **Why 8K context on D3:** Reducing from 32K to 8K improved latency from ~490ms

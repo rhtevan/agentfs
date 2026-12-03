@@ -3,7 +3,7 @@ name: goose-kgm
 description: >
   setup goose kgm, teardown goose kgm, enable kgm, disable kgm, kgm status, reindex kgm, sync kgm
 metadata:
-  version: "1.8.6"
+  version: "1.8.7"
   model-tier: T3
   tags: [goose, kgm, knowledge-graph, mcp, knowledge]
 ---
@@ -182,6 +182,8 @@ KGM indexes both **skills** and **knowledge**. `search_nodes` returns:
 | `AgentSkill` | `Signals:` (match phrases), `Action:` (exact `load_skill` call) | Follow the Action observation |
 | `KnowledgeConcept` | `Source:` (file path), `Summary:` | Read the Source file |
 | `KnowledgeBundle` | `Source:` (index path), `Summary:` | Browse the bundle index |
+
+Entity and observation format (written by `reindex-kgm.sh`): [references/kgm-entity-schema.md](references/kgm-entity-schema.md).
 
 Do not use `shell`, `extensionmanager`, or file browsing to discover skills. `load_skill` is the only correct tool for loading skills.
 

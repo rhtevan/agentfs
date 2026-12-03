@@ -5,7 +5,7 @@
 #
 #   TARGET_DIR   Directory containing .agents/ (default: .)
 #
-# Runs 7 deterministic structural checks against the .agents/ tree.
+# Runs 9 deterministic structural checks against the .agents/ tree.
 # No LLM required. Exit code 0 = all pass, non-zero = failures found.
 
 set -euo pipefail
@@ -61,9 +61,14 @@ BROKEN_LIST=""
 
 while IFS= read -r mdfile; do
   dir="$(dirname "$mdfile")"
-  # Extract markdown links [text](path) — skip http/https/mailto links
-  # First, strip fenced code blocks to avoid checking example/template paths
-  stripped_content=$(sed '/^```/,/^```/d' "$mdfile" 2>/dev/null || cat "$mdfile")
+  # log.md is append-only history: a link that was valid when logged may
+  # rot, and the entry must not be rewritten — not a link-integrity target.
+  [ "$(basename "$mdfile")" = "log.md" ] && continue
+  # Extract markdown links [text](path) — skip http/https/mailto links.
+  # Strip example syntax first: fenced code blocks (indented fences too,
+  # e.g. inside list items) and inline `code` spans such as
+  # `[text](./sibling.md)` that document link syntax rather than link.
+  stripped_content=$(sed -e '/^[[:space:]]*```/,/^[[:space:]]*```/d' -e 's/`[^`]*`//g' "$mdfile" 2>/dev/null || cat "$mdfile")
   while IFS= read -r link; do
     [ -z "$link" ] && continue
     # Skip URLs and anchors
@@ -87,8 +92,12 @@ while IFS= read -r mdfile; do
     # Strip any anchor fragment
     link_path="${link%%#*}"
     [ -z "$link_path" ] && continue
-    # Resolve relative to the markdown file's directory
-    resolved="$dir/$link_path"
+    # ~/ is the user's home (agents read links that way); else resolve
+    # relative to the markdown file's directory
+    case "$link_path" in
+      "~/"*) resolved="$HOME/${link_path#\~/}" ;;
+      *)     resolved="$dir/$link_path" ;;
+    esac
     if [ ! -e "$resolved" ]; then
       BROKEN_LINKS=$((BROKEN_LINKS + 1))
       BROKEN_LIST+="  - $mdfile → $link\n"
@@ -129,12 +138,9 @@ if [ ! -f "$LOG_FILE" ]; then
   result_fail "S2: Log Monotonicity — log.md not found" \
     "S2 Details" "Expected: $AGENTS_DIR/log.md"
 else
-  # Extract timestamp headings
-  TIMESTAMPS=()
-  while IFS= read -r line; do
-    ts="$(echo "$line" | grep -oP '(?<=^## )\d{4}-\d{2}-\d{2} \d{2}:\d{2}' || true)"
-    [ -n "$ts" ] && TIMESTAMPS+=("$ts")
-  done < "$LOG_FILE"
+  # Extract timestamp headings — one grep over the file (was one echo|grep
+  # per line: 6k+ processes on a mature log, ~13 s).
+  mapfile -t TIMESTAMPS < <(grep -oP '(?<=^## )\d{4}-\d{2}-\d{2} \d{2}:\d{2}' "$LOG_FILE" 2>/dev/null || true)
 
   if [ ${#TIMESTAMPS[@]} -eq 0 ]; then
     result_warn "S2: Log Monotonicity — no timestamp headings found" \
@@ -286,23 +292,15 @@ while IFS= read -r mdfile; do
   fi
   S6_CHECKED=$((S6_CHECKED + 1))
 
-  # Extract timestamps from changelog table rows (| YYYY-MM-DD HH:MM | ...)
-  CL_TIMESTAMPS=()
-  in_changelog=false
-  while IFS= read -r line; do
-    if echo "$line" | grep -qiE '^#+\s*Changelog'; then
-      in_changelog=true
-      continue
-    fi
-    if $in_changelog; then
-      # Stop at next heading
-      if echo "$line" | grep -qE '^#+\s'; then
-        break
-      fi
-      ts="$(echo "$line" | grep -oP '\|\s*\K\d{4}-\d{2}-\d{2}(\s+\d{2}:\d{2})?' | head -1 || true)"
-      [ -n "$ts" ] && CL_TIMESTAMPS+=("$ts")
-    fi
-  done < "$mdfile"
+  # Extract timestamps from changelog table rows (| YYYY-MM-DD[ HH:MM] | ...)
+  # between a Changelog heading and the next heading — one awk per file
+  # (was up to 3 echo|grep per line: ~19k processes, ~28 s on USER scope).
+  mapfile -t CL_TIMESTAMPS < <(awk '
+    tolower($0) ~ /^#+[[:space:]]*changelog/ { inc = 1; next }
+    inc && /^#+[[:space:]]/ { exit }
+    inc && match($0, /\|[[:space:]]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]([[:space:]]+[0-9][0-9]:[0-9][0-9])?/) {
+      ts = substr($0, RSTART, RLENGTH); sub(/^\|[[:space:]]*/, "", ts); print ts
+    }' "$mdfile" 2>/dev/null)
 
   if [ ${#CL_TIMESTAMPS[@]} -gt 1 ]; then
     for ((i=1; i<${#CL_TIMESTAMPS[@]}; i++)); do
@@ -329,52 +327,99 @@ else
 fi
 
 # ── S7: Orphan Detection ─────────────────────────────────────────────
+# A file is an orphan when nothing references it the way files of its
+# kind are referenced (2.14.0 — was: not linked from an index.md, which
+# reported 155 USER orphans, almost all false):
+#   - markdown links from ANY .md under .agents/ (and AGENTS.md) count
+#   - inside a skill, a mention of the file's skill-relative path or its
+#     basename in another .md of the same skill counts (SKILL.md cites
+#     supporting files as load_skill(name: "<skill>/references/x.md"))
+# Never orphans: index.md, log.md, CHANGELOG.md (ledgers/managed),
+# README.md (a directory's own landing doc), files under a skill's
+# scripts/ (data read by code, not documentation), runtime markers.
 echo "S7: Orphan Detection"
 ORPHANS=""
 ORPHAN_COUNT=0
 
-# Collect all links from all index.md files and AGENTS.md
 ALL_LINKS=$(mktemp)
-while IFS= read -r idx; do
-  dir="$(dirname "$idx")"
+while IFS= read -r src; do
+  dir="$(dirname "$src")"
   while IFS= read -r link; do
     case "$link" in
       http://*|https://*|mailto:*|\#*) continue ;;
     esac
     link_path="${link%%#*}"
     [ -z "$link_path" ] && continue
-    resolved="$(cd "$dir" && realpath -m "$link_path" 2>/dev/null || echo "$dir/$link_path")"
+    case "$link_path" in
+      "~/"*) resolved="$HOME/${link_path#\~/}" ;;
+      *)     resolved="$(cd "$dir" && realpath -m "$link_path" 2>/dev/null || echo "$dir/$link_path")" ;;
+    esac
     echo "$resolved" >> "$ALL_LINKS"
-  done < <(grep -oP '\]\(\K[^)]+' "$idx" 2>/dev/null || true)
-done < <(find "$AGENTS_DIR" -name 'index.md' -type f 2>/dev/null; \
+  done < <(grep -oP '\]\(\K[^)]+' "$src" 2>/dev/null || true)
+done < <(find "$AGENTS_DIR" -name '*.md' -type f 2>/dev/null; \
          [ -f "$TARGET/AGENTS.md" ] && echo "$TARGET/AGENTS.md")
 
-# Check each non-infrastructure file
 while IFS= read -r agentfile; do
-  basename="$(basename "$agentfile")"
-  # Skip infrastructure files
-  case "$basename" in
-    index.md|log.md|.session-marker|.checkpoint|.gitkeep) continue ;;
-  esac
-  # Check if this file is linked from any index
-  if ! grep -qF "$agentfile" "$ALL_LINKS" 2>/dev/null; then
-    # Also check by relative name in case realpath differs
-    short="$(echo "$agentfile" | sed "s|$TARGET/||")"
-    if ! grep -qF "$short" "$ALL_LINKS" 2>/dev/null; then
-      ORPHAN_COUNT=$((ORPHAN_COUNT + 1))
-      ORPHANS+="  - $short\n"
+  short="${agentfile#"$TARGET/"}"
+  rel="${agentfile#"$AGENTS_DIR/"}"
+  # Skill-internal data read by code
+  [[ "$rel" =~ ^skills/[^/]+/scripts/ ]] && continue
+  grep -qxF "$agentfile" "$ALL_LINKS" 2>/dev/null && continue
+  if [[ "$rel" =~ ^skills/([^/]+)/(.+)$ ]]; then
+    skill_dir="$AGENTS_DIR/skills/${BASH_REMATCH[1]}"
+    skill_rel="${BASH_REMATCH[2]}"
+    base="$(basename "$agentfile")"
+    if grep -rlF --include='*.md' -e "$skill_rel" -e "$base" "$skill_dir" 2>/dev/null \
+         | grep -vxF "$agentfile" | grep -q .; then
+      continue
     fi
   fi
+  ORPHAN_COUNT=$((ORPHAN_COUNT + 1))
+  ORPHANS+="  - $short\n"
 done < <(find "$AGENTS_DIR" -name '*.md' -type f \
-         ! -name 'index.md' ! -name 'log.md' 2>/dev/null)
+         ! -name 'index.md' ! -name 'log.md' ! -name 'CHANGELOG.md' ! -name 'README.md' \
+         ! -name '.session-marker' ! -name '.checkpoint' ! -name '.gitkeep' 2>/dev/null)
 
 rm -f "$ALL_LINKS"
 
 if [ "$ORPHAN_COUNT" -eq 0 ]; then
   result_pass "S7: Orphan Detection — 0 orphans"
 else
-  result_warn "S7: Orphan Detection — $ORPHAN_COUNT file(s) not linked from any index" \
+  result_warn "S7: Orphan Detection — $ORPHAN_COUNT file(s) not referenced from anywhere" \
     "S7 Details" "$(echo -e "$ORPHANS")"
+fi
+
+# ── S8/S9: Managed index drift + root index coverage ─────────────────
+# One read-only run of the agentfs-setup dispatcher (--check never
+# writes). S8: a managed (agentfs:generated) collection index differs
+# from what regen-indexes.py would generate. S9: the hand-maintained
+# root index.md is missing a row for a top-level dir or has a broken
+# link. Both WARN — a stale managed index self-heals on the next
+# post-write, and the root index is a by-hand fix.
+REGEN="$HOME/.agents/skills/agentfs-setup/scripts/regen-indexes.py"
+echo "S8: Managed Index Drift"
+if [ ! -f "$REGEN" ] || ! command -v python3 >/dev/null 2>&1; then
+  echo "  [--] S8: Managed Index Drift — N/A (agentfs-setup regen-indexes.py or python3 missing)"
+  echo "S9: Root Index Coverage"
+  echo "  [--] S9: Root Index Coverage — N/A (agentfs-setup regen-indexes.py or python3 missing)"
+else
+  REGEN_OUT=$(python3 "$REGEN" "$AGENTS_DIR" --check 2>&1 || true)
+  DRIFT_LINES=$(grep -E '❌' <<<"$REGEN_OUT" || true)
+  if [ -z "$DRIFT_LINES" ]; then
+    result_pass "S8: Managed Index Drift — managed indexes match their generators"
+  else
+    result_warn "S8: Managed Index Drift — $(grep -c . <<<"$DRIFT_LINES") managed index(es) stale" \
+      "S8 Details" "$DRIFT_LINES\nFix: bash ~/.agents/skills/agentfs-setup/scripts/post-edit.sh (regenerates managed indexes)"
+  fi
+
+  echo "S9: Root Index Coverage"
+  ROOT_LINES=$(grep -E 'root index:' <<<"$REGEN_OUT" || true)
+  if [ -z "$ROOT_LINES" ]; then
+    result_pass "S9: Root Index Coverage — every top-level dir has a row, no broken links"
+  else
+    result_warn "S9: Root Index Coverage — $(grep -c . <<<"$ROOT_LINES") gap(s) in hand-maintained index.md" \
+      "S9 Details" "$ROOT_LINES\nFix: edit .agents/index.md by hand, then run post-write.sh on it"
+  fi
 fi
 
 # ── Summary ──────────────────────────────────────────────────────────

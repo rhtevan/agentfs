@@ -1,6 +1,8 @@
 #!/bin/bash
 # score-all.sh — Batch score all skills for Quality + Observable
 #
+# Group: SDM pipeline
+#
 # Iterates skills, runs gather-skill-state.sh + sdm-evaluate.sh
 # for Quality and Observable schemas, persists results to scores.yaml.
 #

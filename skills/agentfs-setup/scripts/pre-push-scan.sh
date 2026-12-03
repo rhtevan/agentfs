@@ -310,18 +310,26 @@ fi
 
 # ── Category 10: Post-Write Coverage ──────────────────────────────
 # Verify that each staged file under .agents/ (or ~/.agents/) has a
-# corresponding log.md entry for today. post-write.sh leaves a trace
+# corresponding log.md entry since that file was last pushed. post-write.sh leaves a trace
 # in log.md that includes the filename — absence means it was skipped.
 # This is an L3→L2 graduation: deterministic enforcement of Rule 3
 # (Post-Write rule) which the model may skip mid-workflow.
+# Managed-index marker: single source in agentfs-contract.sh. If it cannot
+# be sourced, nothing counts as managed (fail closed: every index.md logged).
+source "$HOME/.agents/scripts/agentfs-contract.sh" 2>/dev/null || true
+type agentfs_is_managed_index >/dev/null 2>&1 || agentfs_is_managed_index() { return 1; }
 PW_GAPS=""
-# Self-referential / auto-generated files that post-write.sh skips
-PW_SKIP_PATTERN='(log\.md|CHANGELOG\.md|index\.md|\.kgm-|\.session-marker|\.checkpoint|\.pre-push-allowlist|\.gitignore|template-scores\.md|patterns\.txt|plugin\.json)'
+# Self-referential / auto-generated files that post-write.sh skips.
+# index.md is NOT here: only managed indexes (agentfs:generated marker)
+# are skipped; hand-maintained index.md (root, knowledge bundles) needs
+# a post-write trace like any other file — see the marker check below.
+PW_SKIP_PATTERN='(log\.md|CHANGELOG\.md|\.kgm-|\.session-marker|\.checkpoint|\.pre-push-allowlist|\.gitignore|template-scores\.md|patterns\.txt|plugin\.json)'
 # Path prefixes to skip entirely (infrastructure, not agent-edited content)
 PW_SKIP_PATHS='(^plugins/)'
 
-# Collect staged .agents/ files (for both USER and PROJECT scope)
-PW_CANDIDATES=$(echo "$LIVE_FILES" | grep -E '(^\.agents/|^skills/|^knowledge/|^plugins/|^scripts/|^profiles/|^memories/|^README\.md$|^AGENTS\.md$)' || true)
+# Collect staged .agents/ files (for both USER and PROJECT scope).
+# ^index\.md$ = USER root index (L0, hand-maintained, logged).
+PW_CANDIDATES=$(echo "$LIVE_FILES" | grep -E '(^\.agents/|^skills/|^knowledge/|^plugins/|^scripts/|^profiles/|^memories/|^README\.md$|^AGENTS\.md$|^index\.md$)' || true)
 
 if [[ -n "$PW_CANDIDATES" ]]; then
   # Resolve log.md path
@@ -333,8 +341,14 @@ if [[ -n "$PW_CANDIDATES" ]]; then
   fi
 
   if [[ -n "$PW_LOG" ]]; then
-    # Extract ALL of today's log entries (multiple ## YYYY-MM-DD HH:MM headings)
-    TODAY_LOG=$(awk -v date="$TODAY" '/^## / { in_today = ($2 ~ date) } in_today { print }' "$PW_LOG")
+    # Log window, per file = entries at or after the last PUSHED commit that
+    # touched this file (committer time on @{upstream}, local time, minute
+    # precision — the heading format). File never pushed, or no upstream →
+    # the whole log. Was today-only (false GAP for a change logged yesterday,
+    # pushed today), then since-@{upstream} (false GAP for a change logged
+    # before the last push but left out of it).
+    PW_HAS_UPSTREAM=false
+    git rev-parse -q --verify '@{upstream}' >/dev/null 2>&1 && PW_HAS_UPSTREAM=true
 
     while IFS= read -r staged_file; do
       [[ -z "$staged_file" ]] && continue
@@ -347,11 +361,26 @@ if [[ -n "$PW_CANDIDATES" ]]; then
       if echo "$staged_file" | grep -qE "$PW_SKIP_PATHS"; then
         continue
       fi
-      # Check if today's log mentions this file (basename or relative path)
+      # index.md: managed (marker) → skip; hand-maintained → its basename is
+      # shared by every index, so require the scope-relative path that
+      # post-write.sh writes as "(relpath)" in the log entry.
+      PW_NEEDLE="$BASENAME"
+      if [[ "$BASENAME" == "index.md" ]]; then
+        if agentfs_is_managed_index "$staged_file"; then
+          continue
+        fi
+        PW_NEEDLE="(${staged_file#.agents/})"
+      fi
+      # Check if the log window mentions this file (basename or relative path)
       # Here-string, not "echo | grep -q": under pipefail grep -q exiting early
       # SIGPIPEs echo on a large log and reported a false GAP (2026-11-24, 7/200).
-      if ! grep -qF "$BASENAME" <<<"$TODAY_LOG"; then
-        PW_GAPS+="$staged_file; "
+      PW_SINCE=""
+      if $PW_HAS_UPSTREAM; then
+        PW_SINCE=$(git log -1 --format=%cd --date=format-local:'%Y-%m-%d %H:%M' '@{upstream}' -- "$staged_file" 2>/dev/null || true)
+      fi
+      PW_WINDOW_LOG=$(awk -v since="$PW_SINCE" '/^## / { ts = $2 " " $3; in_win = (since == "" || ts >= since) } in_win { print }' "$PW_LOG")
+      if ! grep -qF "$PW_NEEDLE" <<<"$PW_WINDOW_LOG"; then
+        PW_GAPS+="$staged_file${PW_SINCE:+ (since its last push $PW_SINCE)}; "
       fi
     done <<< "$PW_CANDIDATES"
   fi

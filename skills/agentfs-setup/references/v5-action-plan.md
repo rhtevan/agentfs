@@ -1,7 +1,7 @@
 # AgentFS v5 Action Plan
 
 > Version: 2 — 2026-08-31
-> Strategy: [agentfs-v5-strategy.md](./agentfs-v5-strategy.md) (v3)
+> Strategy: [agentfs-v5-strategy.md](./v5-strategy.md) (v3)
 > Status: **Executed** — all 11 actions complete + 10 follow-up fixes (v5.1.0)
 > Note: Token target was ≤900 but actual v5 AGENTS.md is ~1,227 tokens.
 > Difference due to Markdown table formatting overhead not counted in

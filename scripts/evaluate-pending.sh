@@ -1,6 +1,8 @@
 #!/bin/bash
 # evaluate-pending.sh — Batch evaluator for accumulated execution traces
 #
+# Group: Observability
+#
 # Scans ~/.agents/.traces/ for unevaluated JSONL trace files, runs
 # sdm-evaluate.sh against the universal operable schema, and
 # persists scores to <skill>/scores.yaml.

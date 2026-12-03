@@ -1,6 +1,8 @@
 #!/bin/bash
 # sdm-call.sh — Make a structured decision call via SystemOne API (/v1/systemone)
 #
+# Group: SDM pipeline
+#
 # Usage:
 #   sdm-call.sh --input "evidence text" --questions '<json-object>'
 #   sdm-call.sh --input "evidence text" --predicate "question_name" "Is X true?"

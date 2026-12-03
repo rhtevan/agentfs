@@ -10,7 +10,7 @@ argument-hint: "start skupper | stop skupper | start skupper on rhel-ai | upgrad
 compatibility: "skupper CLI 2.2+, podman, SSH access to remote GPU hosts, CRC/OpenShift"
 metadata:
   author: agentfs
-  version: "9.3.1"
+  version: "9.3.2"
   model-tier: T3
   tags: [skupper, model-serving, van, service-mesh, llm, inference, remote-gpu, granite, podman, kubernetes, crc, openshift, interior-mode, rhel-ai, rhtevan-work]
 user-invocable: true
@@ -234,6 +234,7 @@ Web console for the whole VAN (sites, links, services, traffic flows) from the R
 - [Known Issues](references/known-issues.md) — full workarounds table
 - [Troubleshooting](references/troubleshooting.md) — debugging procedures, cert chain verification
 - [Postmortem](POSTMORTEM.md) — incident history
+- [Action Plan v9](ACTION-PLAN-v9.md) — v9.0.0 upgrade plan (2026-10-21; historical)
 
 ## Changelog
 
