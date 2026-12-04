@@ -1,9 +1,9 @@
 ---
 type: Troubleshooting
 title: Agentic Demo Script Troubleshooting
-description: Failure modes found while scripting an OLS agentic remediation demo (dry runs, teardown ordering, leftover checks) and their fixes.
+description: Failure modes found while scripting an OLS agentic remediation demo (dry runs, teardown and reset ordering, leftover checks, escalation safety stops) and their fixes.
 tags: [openshift-lightspeed, agenticrun, demo, dry-run, troubleshooting]
-timestamp: 2026-12-01T18:50:00-05:00
+timestamp: 2026-12-03T20:15:00-05:00
 ---
 
 # Agentic Demo Script Troubleshooting
@@ -21,6 +21,8 @@ it, and tear down.
 | Trigger "times out" but a run appears later | Alert pipeline latency of 2–7 min | Use a ≥600 s wait. |
 | Approved the wrong option | Console plan numbers are 1-based, API options 0-based | Subtract 1 from the console plan number and confirm the option title before approving. |
 | Dry-run of approve for a nonexistent run exits with no result signal | `set -e` aborts on the NotFound error before the signal is printed | Check that the run exists before calling the approve script. |
+| A run reappears right after a reset and ends `Analyzed=True/NoActionRequired` | The reset deleted the PrometheusRule while the alert was still active (typical after a deny or a failed run); the alert never resolves and the adapter re-creates the run | Delete the workload, wait until the alert is no longer active, then delete the rule and the runs (see the reset race in [alerts adapter behaviour](./alerts-adapter-behavior.md)) |
+| A run whose verification failed ends **Failed** instead of Escalated, with `Escalated=False/ToolResultSafetyInspectionFailed` | Escalation runs on the analysis agent unless the approval sets `escalation.agent`; every tool result passes a fail-closed safety classifier on that same model. Revise feedback addressed to the agent ("not you", "do not create …") is read back through tools and can be flagged; the operator treats it as a system failure. The sandbox log is deleted with the pod | Write revise feedback as plain data (for example a check value), not as instructions to the agent; start a new run (see [revise semantics](../agentic-runs/revise-semantics.md)) |
 
 ## Dry-run result contract
 

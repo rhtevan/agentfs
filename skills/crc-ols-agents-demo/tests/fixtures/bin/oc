@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+F="${STUB_DIR:?}"
+a=(); while (($#)); do case "$1" in --context) shift 2;; *) a+=("$1"); shift;; esac; done
+set -- "${a[@]}"
+echo "$*" >> "$F/calls.log"
+[[ -f "$F/unreachable" ]] && exit 1
+[[ "$1" == -n ]] && shift 2
+case "$1" in
+  whoami) [[ "${2:-}" == --show-console ]] && echo "https://console.test" || echo kubeadmin; exit 0;;
+  diff) exit 1;;
+  apply) [[ "$*" == *--dry-run=client* ]] && exit 0; echo "MUTATION apply" >> "$F/calls.log"; exit 0;;
+  get) kind="$2"; name="${3:-}"
+    case "$kind" in
+      llmprovider|agent|approvalpolicy) grep -qx "$kind" "$F/missing" 2>/dev/null && exit 1; echo "$kind/$name"; exit 0;;
+      deploy) if [[ "$name" == web-server ]]; then [[ -f "$F/workload" ]] || exit 1
+              else grep -qx adapter "$F/missing" 2>/dev/null && exit 1; fi; echo "deploy/$name"; exit 0;;
+      namespace) [[ -f "$F/workload" ]]; exit $?;;
+      agenticrun) if [[ "$name" == -o || -z "$name" ]]; then cat "$F/runs.json" 2>/dev/null || echo '{"items":[]}'
+                  else [[ -f "$F/run.json" ]] || exit 1
+                    if [[ "$*" == *jsonpath* ]]; then jq -r '.metadata.labels["agentic.openshift.io/source"] // ""' "$F/run.json"; else cat "$F/run.json"; fi; fi; exit 0;;
+      agenticrunapproval) [[ -f "$F/approval.json" ]] || exit 1; cat "$F/approval.json"; exit 0;;
+    esac;;
+esac
+echo "UNHANDLED $*" >> "$F/calls.log"; exit 1

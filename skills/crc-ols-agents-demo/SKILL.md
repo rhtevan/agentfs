@@ -9,7 +9,7 @@ argument-hint: "<stage> [args] [--dry-run]"
 compatibility: "CRC with OpenShift 5.0.x, lightspeed-operator v2.0.1, crc-ols chat configured with a google-anthropic provider"
 metadata:
   author: agentfs
-  version: "1.2.0"
+  version: "1.2.1"
   model-tier: T2
   tags: [openshift, crc, lightspeed, agentic, demo, approval]
 user-invocable: true
@@ -293,8 +293,8 @@ Exit 2 = usage error or refused `ota-*` run: fix the invocation once, then ask t
 | T9 | S11 | `demo.sh status ota-5-0-0-to-5-0-1` | exit 2, refusal message |
 | T10 | S9 | `demo.sh teardown --dry-run` after teardown | `DRY_RUN_RESULT=CONVERGED` |
 | T11 | S12 | `demo.sh walk --dry-run` on a torn-down cluster | `WALK_STATE=prep`, `DRY_RUN_RESULT=CONVERGED`, object resourceVersions unchanged |
-| T12 | S12 | `demo.sh walk` against a fake `oc` for every state (prep … failed, leftovers, ota-only, unreachable) | Each scenario maps to its state; end states / leftovers → dry run lists the reset (`PENDING`, nothing deleted), apply resets then shows the new card; a run in progress is not reset; unreachable exits 1 |
-| T13 | S13 | `demo.sh continue --dry-run` against a fake `oc` for every state | Action per the table above; `none` → `DRY_RUN_RESULT=CONVERGED` with the card; read-only actions → `PENDING`; prep/trigger → the stage's own dry run; never resets |
+| T12 | S12 | `bash tests/walk-continue-harness.sh` — `demo.sh walk` against a fake `oc` for every state (prep … failed, leftovers, ota-only, unreachable) | Each scenario maps to its state; end states / leftovers → dry run lists the reset (`PENDING`, nothing deleted), apply resets then shows the new card; a run in progress is not reset; unreachable exits 1 |
+| T13 | S13 | `bash tests/walk-continue-harness.sh` — `demo.sh continue --dry-run` against a fake `oc` for every state | Action per the table above; `none` → `DRY_RUN_RESULT=CONVERGED` with the card; read-only actions → `PENDING`; prep/trigger → the stage's own dry run; never resets |
 | T14 | S13 | `demo.sh continue` live from `ready` | Trigger runs, then the next card (`analysing` or `decision`) prints |
 
 ## Changelog

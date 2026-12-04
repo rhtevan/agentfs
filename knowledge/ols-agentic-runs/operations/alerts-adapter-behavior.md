@@ -1,9 +1,9 @@
 ---
 type: Reference
 title: Alerts Adapter Behaviour
-description: Timing, naming and de-duplication of AgenticRuns created from Alertmanager alerts, and the teardown race this causes.
+description: Timing, naming and de-duplication of AgenticRuns created from Alertmanager alerts, and the teardown and reset races this causes.
 tags: [openshift-lightspeed, agenticrun, alertmanager, adapter, timing]
-timestamp: 2026-12-01T18:50:00-05:00
+timestamp: 2026-12-03T20:15:00-05:00
 ---
 
 # Alerts Adapter Behaviour
@@ -46,8 +46,23 @@ is recreated within seconds. Tear down in this order:
 5. RBAC
 6. Agents, LLMProviders, secrets
 
-After teardown, watch for ~2 min to confirm no run reappears. The same order
-(workload/rule first, then runs) applies to a reset.
+After teardown, watch for ~2 min to confirm no run reappears.
+
+## Reset race
+
+A reset keeps the adapter running, so the order differs from teardown:
+
+1. Faulty workload
+2. **Wait until the alert is no longer active in Alertmanager** (~1–2 min
+   after a deny or a failed run, when the workload was still broken)
+3. PrometheusRule
+4. AgenticRuns
+
+Deleting the rule while the alert is still active is the trap: an alert
+whose rule is gone never resolves, it stays active for ~4 min, and the adapter
+re-creates the deleted run within 30 s. That run ends at once with
+`Analyzed=True/NoActionRequired` (nothing is broken any more). Check with
+`amtool alert query alertname=<name>` inside `alertmanager-main-0`.
 
 ## Related
 

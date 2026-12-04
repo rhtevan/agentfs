@@ -2,6 +2,21 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-03 20:23
+- ols-agentic-runs: operations index descriptions (reset race, escalation safety stops) (knowledge/ols-agentic-runs/operations/index.md)
+
+## 2026-12-03 20:21
+- T12/T13 run via tests/walk-continue-harness.sh (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-03 20:19
+- crc-ols-agents-demo: v1.2.1 offline walk/continue harness + fixtures (skills/crc-ols-agents-demo/tests/: walk-continue-harness.sh, fixtures/bin/oc, fixtures/gist/ 00-prereq-check.sh 01-agent-provider.sh 02-rbac.yaml 03-approval-policy.yaml 04-alerts-adapter.sh 05-trigger.yaml 07-approve-execution.sh 08-verify.sh 98-reset.sh)
+
+## 2026-12-03 20:16
+- ols-agentic-runs: troubleshooting rows — NoActionRequired after reset; Failed instead of Escalated (ToolResultSafetyInspectionFailed) (knowledge/ols-agentic-runs/operations/demo-troubleshooting.md)
+
+## 2026-12-03 20:15
+- ols-agentic-runs: reset race — wait for the alert to clear before deleting the rule (knowledge/ols-agentic-runs/operations/alerts-adapter-behavior.md)
+
 ## 2026-12-03 20:05
 - Rule 3: card texts count as user text only when the user sends them (skills/crc-ols-agents-demo/SKILL.md)
 - talk-track: revise texts in code blocks, end cards Next via walk, completed card escalation path, denied wait ~1–2 min (skills/crc-ols-agents-demo/references/talk-track.md)

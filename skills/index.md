@@ -4,7 +4,7 @@
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
-| [crc-ols-agents-demo](./crc-ols-agents-demo/SKILL.md) | openshift, crc, lightspeed, agentic, demo, approval | prep agentic ols, trigger agentic ols, review agentic ols, approve agentic ols, revise agentic ols, deny agentic ols, agentic ols status, reset agentic ols, teardown agentic ols, walk agentic ols, continue agentic ols | 2026-12-03 20:05 |
+| [crc-ols-agents-demo](./crc-ols-agents-demo/SKILL.md) | openshift, crc, lightspeed, agentic, demo, approval | prep agentic ols, trigger agentic ols, review agentic ols, approve agentic ols, revise agentic ols, deny agentic ols, agentic ols status, reset agentic ols, teardown agentic ols, walk agentic ols, continue agentic ols | 2026-12-03 20:21 |
 | [agentfs-eval](./agentfs-eval/SKILL.md) | agentfs, eval, maturity, guardrails, audit | eval agentfs, eval agentfs workspace, eval agentfs template, agentfs health, agentfs status, agentfs score, maturity check, check violations, self audit | 2026-12-03 14:04 |
 | [agentfs-setup](./agentfs-setup/SKILL.md) | agentfs, setup, scaffolding, guardrails, sync | setup agentfs, sync agentfs, upgrade agentfs | 2026-12-03 13:20 |
 | [skupper-model-provider](./skupper-model-provider/SKILL.md) | skupper, model-serving, van, service-mesh, llm, inference, remote-gpu, granite, podman, kubernetes, crc, openshift, interior-mode, rhel-ai, rhtevan-work | setup skupper, teardown skupper, upgrade skupper, start skupper, stop skupper, skupper status, test skupper, precheck skupper, skupper topology, start skupper on SITE, stop skupper on SITE, start skupper with PROFILE, stop skupper with PROFILE | 2026-12-03 13:15 |

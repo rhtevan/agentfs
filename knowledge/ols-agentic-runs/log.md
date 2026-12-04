@@ -2,6 +2,15 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-03 20:23
+- ols-agentic-runs: operations index descriptions (reset race, escalation safety stops) (knowledge/ols-agentic-runs/operations/index.md)
+
+## 2026-12-03 20:16
+- ols-agentic-runs: troubleshooting rows — NoActionRequired after reset; Failed instead of Escalated (ToolResultSafetyInspectionFailed) (knowledge/ols-agentic-runs/operations/demo-troubleshooting.md)
+
+## 2026-12-03 20:15
+- ols-agentic-runs: reset race — wait for the alert to clear before deleting the rule (knowledge/ols-agentic-runs/operations/alerts-adapter-behavior.md)
+
 ## 2026-12-01 18:49
 - **Creation**: Generated 9 concept docs from session context (0 updated).
 - **Creation**: agentic-runs/ — agenticrun-lifecycle.md, approval-and-deny.md, revise-semantics.md, cvo-ota-advisories.md.
