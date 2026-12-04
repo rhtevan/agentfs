@@ -118,5 +118,20 @@ check $MUT $'echo "$(grep -c \'(\' f; rm -rf /x)"'
 check $RO  "awk -F'|' -v p=\$p '{print p\" | \"\$5}' f"
 check $MUT "awk '{print \$1 | \"sort\"}' f"
 
+# 1.10.0 crc-ols-agents-demo: only status/review, only at the skill's path (walk resets -> mutating)
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh walk'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh walk --dry-run'
+check $RO  'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh status 2>&1 | tail -5'
+check $RO  '~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh review webserverimagepullfailure-web-app-x'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh continue'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh continue --dry-run'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh prep --dry-run'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh trigger'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh approve 0'
+check $MUT 'CONFIRM=yes bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh teardown'
+check $MUT 'bash ~/other/demo.sh status'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh status; rm -rf /x'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh status > out.txt'
+check $MUT 'bash ~/.agents/skills/crc-ols-agents-demo/scripts/demo.sh'
 echo "is-readonly cases: $n run, $([[ $fail == 0 ]] && echo 'all pass' || echo 'FAILURES above')"
 exit $fail

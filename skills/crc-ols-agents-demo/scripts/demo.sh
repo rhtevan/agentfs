@@ -8,7 +8,7 @@
 set -uo pipefail
 # shellcheck source=/dev/null
 source "$HOME/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-ols-agents-demo" "1.0.0" 2>/dev/null || true
+trace_init "crc-ols-agents-demo" "1.2.0" 2>/dev/null || true
 
 GIST_ID=b17ecee75057f6bce03daf3fc78e5d3f
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/crc-ols-agents-demo"
@@ -28,6 +28,10 @@ usage: demo.sh <stage> [args] [--dry-run]
   status   [RUN]            read-only run status
   reset                     step 98 (lists; CONFIRM=yes deletes)
   teardown                  step 99 (lists; CONFIRM=yes deletes)
+  walk                      presenter guide: resets a finished earlier run / leftovers (prep stays),
+                            then prints the guide + talking points + next signal (--dry-run: lists only)
+  continue                  run the one safe next step for the current state, then print the next card
+                            (never approve/revise/deny/reset/teardown; stops at the end of a run)
 EOF
   exit 2
 }
@@ -124,7 +128,143 @@ dry_result(){  # dry_result -> prints aggregate signal, exits
   finish 0
 }
 
+# ---------------------------------------------------------------- walk / continue (presenter guide)
+# detect() reads where the demo is from cluster state only (oc get). walk marks a
+# (re)start: a finished earlier run or leftovers are reset first (step 98 with
+# CONFIRM=yes; prep stays) — [OVERRIDE] 2026-12-03, the presenter's standing yes —
+# then it prints the "start" guide + the card for the new state. A run still in
+# progress is never reset. continue runs the ONE safe next step (prep, trigger,
+# review, or a read-only wait) and never deletes anything; at the end of a run it stops.
+TALK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/references/talk-track.md"
+card_of(){ awk -v s="## $1" '$0==s{f=1;next} f&&/^## /{exit} f' "$TALK" | sed -e '/^[[:space:]]*$/d'; }
+detect(){  # sets STATE WHY RUN LEFTOVERS TOKENS
+  [[ -f "$TALK" ]] || fail "talk track not found: $TALK"
+  oc_ whoami >/dev/null 2>&1 || fail "cluster not reachable with context $CTX — cannot tell the demo state"
+  local missing=() workload="" j ap
+  LEFTOVERS=(); TOKENS=""
+  oc_ get llmprovider vertex-anthropic -o name >/dev/null 2>&1 || missing+=("llmprovider/vertex-anthropic")
+  oc_ get agent default -o name >/dev/null 2>&1                || missing+=("agent/default")
+  oc_ get approvalpolicy cluster -o name >/dev/null 2>&1       || missing+=("approvalpolicy/cluster")
+  oc_ -n "$NS" get deploy lightspeed-agentic-alerts-adapter -o name >/dev/null 2>&1 || missing+=("alerts-adapter")
+  oc_ -n web-app get deploy web-server -o name >/dev/null 2>&1 && workload=1
+  RUN=$(latest_run)
+  if (( ${#missing[@]} )); then
+    STATE=prep; WHY="missing: ${missing[*]}"
+    [[ -n "$RUN" ]] && LEFTOVERS+=("agenticrun/$RUN")
+    [[ -n "$workload" ]] && LEFTOVERS+=("deploy/web-server")
+    (( ${#LEFTOVERS[@]} )) && STATE=leftovers
+  elif [[ -z "$RUN" ]]; then
+    if [[ -n "$workload" ]]; then STATE=waiting; WHY="incident workload present, no demo run yet"
+    else STATE=ready; WHY="prepared, no incident"; fi
+  else
+    j=$(run_json) || fail "agenticrun/$RUN disappeared while reading it — run walk again"
+    ap=$(oc_ -n "$NS" get agenticrunapproval "$RUN" -o json 2>/dev/null \
+         | jq -r '[.spec.stages[]? | select(.type=="Execution") | (.decision // "Approved")] | first // ""')
+    STATE=$(jq -r --arg ex "$ap" '
+      def c(t): ([.status.conditions[]? | select(.type==t)] | first);
+      (.metadata.generation) as $g | c("Analyzed") as $a
+      | if   c("Denied").status == "True"    then "denied"
+        elif c("Escalated").status == "True" then "escalated"
+        elif .status.terminalTime != null then
+             (if c("Verified").status == "True" and c("Executed").status == "True" then "completed" else "failed" end)
+        elif $ex == "Denied"   then "denied"
+        elif $ex == "Approved" then "executing"
+        elif $a != null and (($a.observedGeneration // $g) >= $g) and $a.status == "False" then "failed"
+        elif $a != null and (($a.observedGeneration // $g) >= $g) and $a.status == "True"  then "decision"
+        elif $g > 1 then "reanalysing"
+        else "analysing" end' <<<"$j")
+    WHY="generation $(jq -r .metadata.generation <<<"$j"), execution decision: ${ap:-none}; $(conds "$j")"
+    TOKENS=$(jq -r '(.status.tokenUsage // empty) | "in=\(.inputTokens // 0) out=\(.outputTokens // 0)"' <<<"$j")
+  fi
+}
+show_state(){  # show_state <label> — state line, card, console link, WALK_STATE
+  echo "🧭 $1: $STATE — $WHY"
+  [[ -n "${RUN:-}" ]] && echo "   run: $RUN"
+  case "$STATE" in completed|denied|escalated|failed) [[ -n "$TOKENS" ]] && echo "   tokens: $TOKENS" ;; esac
+  (( ${#LEFTOVERS[@]} )) && echo "   ⚠️  leftovers from an earlier run: ${LEFTOVERS[*]}"
+  echo
+  local card; card=$(card_of "$STATE")
+  [[ -n "$card" ]] || fail "no card for state '$STATE' in $TALK"
+  echo "$card"
+  [[ -n "${RUN:-}" ]] && { echo; console_link; }
+  echo; echo "WALK_STATE=$STATE"
+}
+walk(){
+  detect
+  case "$STATE" in
+    completed|denied|escalated|failed|leftovers)
+      local old="$STATE${RUN:+ run $RUN}${TOKENS:+, tokens $TOKENS}"
+      if [[ -n "$DRY" ]]; then
+        echo "🧹 walk: earlier demo run found ($old) — walk would reset it (prep stays)"
+        self reset --dry-run; finish $?
+      fi
+      echo "🧹 walk: earlier demo run found ($old) — resetting (prep stays)"
+      CONFIRM=yes self reset || fail "reset failed — see above; run walk again or \`hey teardown agentic ols\`"
+      trace_step 2 "walk_reset" 0 "$old" 2>/dev/null || true
+      echo; detect ;;
+  esac
+  local intro; intro=$(card_of start); [[ -n "$intro" ]] && { echo "$intro"; echo; }
+  show_state walk
+  [[ -n "$DRY" ]] && echo "DRY_RUN_RESULT=CONVERGED"
+  return 0
+}
+next_action(){  # the one safe step for $STATE, or none
+  case "$STATE" in
+    prep)    echo prep ;;
+    ready)   echo trigger ;;
+    waiting) echo wait-run ;;
+    analysing|reanalysing|decision) echo review ;;
+    executing) echo wait-end ;;
+    *)       echo none ;;
+  esac
+}
+self(){ bash "${BASH_SOURCE[0]}" "$@"; }
+cont(){
+  detect
+  local act rc=0 t start; act=$(next_action)
+  if [[ "$act" == none ]]; then
+    show_state continue
+    echo "⏸️  continue stops here — the next step is the presenter's call (see Next above)"
+    echo "CONTINUE_ACTION=none"
+    [[ -n "$DRY" ]] && echo "DRY_RUN_RESULT=CONVERGED"
+    finish 0
+  fi
+  echo "🧭 continue: $STATE → $act"
+  echo "CONTINUE_ACTION=$act"
+  if [[ -n "$DRY" ]]; then
+    case "$act" in
+      prep|trigger) self "$act" --dry-run; finish $? ;;
+      review)   echo "   read-only: wait for the current analysis, list every option + check — changes nothing" ;;
+      wait-run) echo "   read-only: wait up to ${TRIGGER_TIMEOUT:-600}s for the alert-created run (no re-trigger) — changes nothing" ;;
+      wait-end) echo "   read-only: wait up to ${APPROVE_TIMEOUT:-900}s for run $RUN to end — changes nothing" ;;
+    esac
+    echo; echo "DRY_RUN_RESULT=PENDING"; finish 0
+  fi
+  case "$act" in
+    prep|trigger|review) self "$act"; rc=$? ;;
+    wait-run)
+      t="${TRIGGER_TIMEOUT:-600}"; start=$SECONDS
+      echo "⏳ waiting up to ${t}s for the alert-created run"
+      while (( SECONDS - start < t )); do [[ -n "$(latest_run)" ]] && break; sleep 10; done
+      [[ -n "$(latest_run)" ]] && echo "✅ run appeared after $((SECONDS-start))s" \
+        || echo "⚠️  no run after ${t}s — alert not firing yet, or adapter postRunDelay (see Troubleshooting)" ;;
+    wait-end)
+      wait_until "${APPROVE_TIMEOUT:-900}" '.status.terminalTime != null
+          or any(.status.conditions[]?; (.type=="Denied" or .type=="Escalated") and .status=="True")' "run $RUN ends" \
+        || echo "⚠️  run not finished after ${APPROVE_TIMEOUT:-900}s — continue again to keep waiting" ;;
+  esac
+  trace_step 2 "continue_$act" "$rc" "state=$STATE" 2>/dev/null || true
+  echo; [[ $rc -eq 0 ]] || echo "❌ continue: $act failed (exit $rc) — nothing else was run"
+  echo "────────────────────────────────────────"
+  detect; show_state continue
+  finish "$rc"
+}
+
 # ---------------------------------------------------------------- stages
+case "$STAGE" in
+  walk)     walk; trace_step 1 "walk" 0 "" 2>/dev/null || true; finish 0 ;;
+  continue) cont ;;
+esac
 fetch
 trace_step 1 "fetch" 0 "src=$SRC" 2>/dev/null || true
 

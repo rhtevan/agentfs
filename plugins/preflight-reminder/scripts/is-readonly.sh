@@ -88,6 +88,7 @@ while IFS= read -r seg; do
   if [[ "$script" =~ ^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?(.*)$ && -n "${VARS[${BASH_REMATCH[1]}]:-}" ]]; then
     script="${VARS[${BASH_REMATCH[1]}]}${BASH_REMATCH[2]}"
   fi
+  script_path="$script"   # 1.10.0: full path, for path-named entries below
   script="${script##*/}"
   # 1.6.0: agentfs-eval read-only scripts (R-g 2026-11-24: a fresh-session
   # "hey eval agentfs" was held 5 times on them). update-compliance.sh only
@@ -97,6 +98,17 @@ while IFS= read -r seg; do
     template-check.sh|agentfs-check.sh|agentfs-behavior.sh|runtime-compliance.sh|static-sheet-status.sh) continue ;;
     update-compliance.sh) [[ " $rest " == *" --check "* ]] && continue; mut "$seg" ;;
     post-write.sh|checkpoint.sh) continue ;;   # bookkeeping: never held (1.7.0: only when run)
+    # 1.10.0: crc-ols-agents-demo read-only stages, named by path AND stage.
+    # status/review: oc get + the gist cache under ~/.cache/crc-ols-agents-demo
+    # on a new revision (cache only, no user files). walk is NOT here: it resets
+    # a finished earlier run. Every other stage stays mutating.
+    demo.sh)
+      if [[ "$script_path" == *crc-ols-agents-demo/scripts/demo.sh ]]; then
+        args="$rest"; [[ "${w1##*/}" == bash || "${w1##*/}" == sh ]] && args="${rest#"$w2"}"
+        args="${args# }"
+        case "${args%% *}" in status|review) continue ;; esac
+      fi
+      mut "$seg" ;;
   esac
   case "$w1" in
     sed) printf '%s' "$rest" | grep -qE '(^| )-[a-zA-Z]*i' && mut "$seg"; continue ;;

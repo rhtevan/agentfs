@@ -2,6 +2,74 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-03 20:05
+- Rule 3: card texts count as user text only when the user sends them (skills/crc-ols-agents-demo/SKILL.md)
+- talk-track: revise texts in code blocks, end cards Next via walk, completed card escalation path, denied wait ~1–2 min (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 20:04
+- talk-track: revise texts in code blocks, end cards Next via walk, completed card escalation path, denied wait ~1–2 min (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 19:54
+- Gotchas: escalation agent + tool-output safety classifier; escalation-path cost (skills/crc-ols-agents-demo/SKILL.md)
+- Troubleshooting: escalation stopped by ToolResultSafetyInspectionFailed (skills/crc-ols-agents-demo/SKILL.md)
+- failed card: ToolResultSafetyInspectionFailed during escalation hint (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 19:53
+- escalated card: say what the escalation report contains (skills/crc-ols-agents-demo/references/talk-track.md)
+- decision card: plain-data aim-Escalated revise (pod imageID vs manifest-list digest), your-own plain-data warning (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 17:39
+- decision card: two ready revise texts (aim Completed / aim Escalated) + approve N hint (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 16:53
+- failed card: NoActionRequired-after-reset hint + reset wait (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 16:52
+- denied card: reset waits for the alert to resolve (skills/crc-ols-agents-demo/references/talk-track.md)
+- reset waits for the alert to resolve (gist 98 fix): walk/reset timeout ≥600s, Troubleshooting row for re-created NoActionRequired run, Gotcha (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-03 16:08
+- preflight-reminder 1.10.0: walk off the read-only list (it resets) (plugin.json) (plugins/preflight-reminder/plugin.json)
+- preflight-reminder 1.10.0: walk off the read-only list (it resets) (tests/is-readonly-cases.sh) (plugins/preflight-reminder/tests/is-readonly-cases.sh)
+
+## 2026-12-03 16:07
+- preflight-reminder 1.10.0: walk off the read-only list (it resets) (scripts/is-readonly.sh) (plugins/preflight-reminder/scripts/is-readonly.sh)
+- crc-ols-agents-demo: SKILL.md [OVERRIDE] Rule 4 exception — walk resets earlier runs; continue never deletes (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-03 16:06
+- crc-ols-agents-demo: [OVERRIDE] walk resets a finished earlier run/leftovers (dry run lists); continue never deletes (skills/crc-ols-agents-demo/scripts/demo.sh)
+- crc-ols-agents-demo: [OVERRIDE] walk resets earlier runs; previous card dropped (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 15:55
+- crc-ols-agents-demo: SKILL.md previous/leftovers states, continue reset (CONFIRM after the user's yes) (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-03 15:54
+- crc-ols-agents-demo: walk shows finished runs as previous; continue resets leftovers (CONFIRM-gated) (skills/crc-ols-agents-demo/scripts/demo.sh)
+- crc-ols-agents-demo: previous + leftovers cards (walk recommends reset for an earlier run) (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 15:46
+- preflight-reminder 1.10.0: crc-ols-agents-demo walk/status/review read-only (plugin.json) (plugins/preflight-reminder/plugin.json)
+- preflight-reminder 1.10.0: crc-ols-agents-demo walk/status/review read-only (tests/is-readonly-cases.sh) (plugins/preflight-reminder/tests/is-readonly-cases.sh)
+- preflight-reminder 1.10.0: crc-ols-agents-demo walk/status/review read-only (scripts/is-readonly.sh) (plugins/preflight-reminder/scripts/is-readonly.sh)
+
+## 2026-12-03 15:45
+- crc-ols-agents-demo: SKILL.md 1.2.0 continue agentic ols (signal, rule 8, S13, routing, T13-T14) (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-03 15:44
+- crc-ols-agents-demo: continue stage (one safe step per state, --dry-run) + walk start block and end-state token line (skills/crc-ols-agents-demo/scripts/demo.sh)
+
+## 2026-12-03 15:43
+- crc-ols-agents-demo: talk track start block + continue-based Next lines, actual token line on end cards (skills/crc-ols-agents-demo/references/talk-track.md)
+
+## 2026-12-03 14:20
+- crc-ols-agents-demo: SKILL.md 1.1.0 walk agentic ols (signal, rule 8, spec S12, tests T11-T12) (skills/crc-ols-agents-demo/SKILL.md)
+
+## 2026-12-03 14:19
+- crc-ols-agents-demo: read-only walk stage (state detection + talk-track card + next signal) (skills/crc-ols-agents-demo/scripts/demo.sh)
+
+## 2026-12-03 14:18
+- crc-ols-agents-demo: talk track cards for walk agentic ols (skills/crc-ols-agents-demo/references/talk-track.md)
+
 ## 2026-12-03 14:09
 - Reword allowlist entry to avoid quoting the test email literally (.pre-push-allowlist)
 - Allowlist RFC 2606 example.com test email in test-pre-push-scan.sh Test 13 (.pre-push-allowlist)
