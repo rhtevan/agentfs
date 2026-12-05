@@ -2,6 +2,337 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-05 00:09
+- README: add COO Observability on OCP 5 bundle (readme-audit D3) (README.md)
+
+## 2026-12-05 00:08
+- README: skill count 64 → 68 (readme-audit D1) (README.md)
+
+## 2026-12-05 00:01
+- setup: trace_init version matches skill (1.5.2) (skills/crc-post-setup-config/scripts/setup.sh)
+- setup: wait_mcp loop counters → _ (shellcheck SC2034), part 2/2 (skills/crc-post-setup-config/scripts/setup.sh)
+
+## 2026-12-05 00:00
+- setup: wait_mcp loop counters → _ (shellcheck SC2034), part 1/2 (skills/crc-post-setup-config/scripts/setup.sh)
+- setup: trace_init version matches skill (2.2.5) (skills/crc-coo-config/scripts/setup.sh)
+- setup: unused loop counter → _ (shellcheck SC2034) (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 23:59
+- setup: drop unused local 'line' (shellcheck SC2034) (skills/crc-coo-config/scripts/setup.sh)
+- setup: trace_init version matches skill (0.4.2) (skills/crc-coo-ai/scripts/setup.sh)
+- setup: remove unused LABEL (shellcheck SC2034) (skills/crc-coo-ai/scripts/setup.sh)
+
+## 2026-12-04 23:50
+- removed generated Python bytecode cache (skills/crc-odf-mcg-config/scripts/__pycache__/s3probe.cpython-314.pyc)
+- removed generated Python bytecode cache (skills/crc-coo-ai/scripts/__pycache__/olstest.cpython-314.pyc)
+- removed generated Python bytecode cache (skills/crc-coo-ai/scripts/__pycache__/mcp-filter.cpython-314.pyc)
+
+## 2026-12-04 23:45
+- SKILL.md: Part Details condensed to a reference table (no duplicate manual procedure, no helper-script internals) (skills/crc-post-setup-config/SKILL.md)
+
+## 2026-12-04 23:43
+- SKILL.md: reachability note folded into measured notes (skills/crc-coo-ai/SKILL.md)
+- SKILL.md: stage table wording (single action per clause) (skills/crc-tracing-config/SKILL.md)
+
+## 2026-12-04 23:42
+- SKILL.md: measured-behaviour notes condensed (context budget ≤300 lines) (skills/crc-coo-ai/SKILL.md)
+
+## 2026-12-04 23:41
+- SKILL.md: Tests T1-T8, Error Handling, Troubleshooting, Supporting Files lists scripts/setup.sh (skills/crc-post-setup-config/SKILL.md)
+- SKILL.md: drop script-internal SILENCES reference (skills/crc-post-setup-config/SKILL.md)
+
+## 2026-12-04 23:40
+- SKILL.md: Specification S1-S7, workflow Steps 1-3 via setup.sh, manual parts marked reference-only (skills/crc-post-setup-config/SKILL.md)
+- SKILL.md: Phase 7 quality — user-invocable frontmatter (skills/crc-post-setup-config/SKILL.md)
+
+## 2026-12-04 23:39
+- SKILL.md: Tests T1-T8, Error Handling, Troubleshooting, Supporting Files (skills/crc-odf-mcg-config/SKILL.md)
+- SKILL.md: workflow as Steps 1-5 with full script paths and completion criteria (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-04 23:38
+- SKILL.md: anti-fabrication rule (skills/crc-odf-mcg-config/SKILL.md)
+- SKILL.md: spec order (2/2) (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-04 23:37
+- SKILL.md: spec order (1/2) (skills/crc-odf-mcg-config/SKILL.md)
+- SKILL.md: Phase 7 quality — user-invocable frontmatter (skills/crc-odf-mcg-config/SKILL.md)
+- SKILL.md: Tests T1-T7, Error Handling, Troubleshooting, Supporting Files, Changelog link (skills/crc-tracing-config/SKILL.md)
+
+## 2026-12-04 23:36
+- SKILL.md: workflow as Steps 1-5 with completion criteria (skills/crc-tracing-config/SKILL.md)
+
+## 2026-12-04 23:35
+- SKILL.md: anti-fabrication rule (skills/crc-tracing-config/SKILL.md)
+- SKILL.md: Phase 7 quality — user-invocable frontmatter (skills/crc-tracing-config/SKILL.md)
+- SKILL.md: Tests T1-T9, Error Handling, Troubleshooting, Supporting Files, Changelog link (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-04 23:34
+- SKILL.md: workflow as Steps 1-5 with completion criteria (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-04 23:33
+- SKILL.md: anti-fabrication rule (applied) (skills/crc-logging-config/SKILL.md)
+- SKILL.md: anti-fabrication rule (skills/crc-logging-config/SKILL.md)
+- SKILL.md: Phase 7 quality — user-invocable frontmatter (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-04 23:32
+- SKILL.md: active voice in S5 (skills/crc-coo-config/SKILL.md)
+- SKILL.md: active voice in notes (skills/crc-coo-config/SKILL.md)
+- SKILL.md: Tests T1-T8, Error Handling, Troubleshooting, Supporting Files (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 23:31
+- SKILL.md: step completion criteria (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 23:30
+- SKILL.md: anti-fabrication rule (skills/crc-coo-config/SKILL.md)
+- SKILL.md: spec S9 moved into order (step 2/2) (skills/crc-coo-config/SKILL.md)
+- SKILL.md: spec S9 moved into order (step 1/2) (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 23:29
+- SKILL.md: Phase 7 quality — user-invocable frontmatter (skills/crc-coo-config/SKILL.md)
+- SKILL.md: Error Handling, Troubleshooting, Supporting Files (skills/crc-coo-ai/SKILL.md)
+- SKILL.md: Tests table joined (skills/crc-coo-ai/SKILL.md)
+
+## 2026-12-04 23:28
+- SKILL.md: workflow as Steps 1-6 with completion criteria (skills/crc-coo-ai/SKILL.md)
+- SKILL.md: workflow script line (skills/crc-coo-ai/SKILL.md)
+
+## 2026-12-04 23:27
+- SKILL.md: Phase 7 quality — user-invocable frontmatter (skills/crc-coo-ai/SKILL.md)
+
+## 2026-12-04 23:21
+- incident detection: OLS investigation results, rule aggregation (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- model choice: revised thresholds with measured results, test policy (knowledge/coo-ocp5-observability/ai/model-choice-for-tools.md)
+
+## 2026-12-04 23:20
+- dashboards: measured show_timeseries (Opus 5/5, Qwen smoke), byokRAGOnly not needed, Add to dashboard untested (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+- SKILL.md: document incident rule aggregation (v2.2.3) (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 23:19
+- SKILL.md: S10/S11 (show_timeseries, incident investigation, revised gate), measured OLS behaviour, T11-T13, Add to dashboard not tested (skills/crc-coo-ai/SKILL.md)
+
+## 2026-12-04 23:18
+- olstest.py: --require-success (a korrel8r graph tool must succeed) (skills/crc-coo-ai/scripts/olstest.py)
+- olstest.py: --expect alternatives (a|b) and --answer-regex for the revised incident-chain gate (skills/crc-coo-ai/scripts/olstest.py)
+
+## 2026-12-04 22:59
+- incident rules aggregate by (namespace,pod,container)/(namespace,deployment): drop kube-state-metrics scrape labels that misled models (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 22:49
+- plan: D3/D4/Q4/model decisions revised (supported image + filter, kubernetes headers, no routes, tool_annotations, Opus default) (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-04 22:48
+- incident detection: supported image mcp deploy facts, measured OLS results (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- model choice: measured Qwen/glm/Opus results, revised decision Opus default (knowledge/coo-ocp5-observability/ai/model-choice-for-tools.md)
+
+## 2026-12-04 22:47
+- OLSConfig fields: header types corrected (kubernetes), approval default never + API decision endpoint, guardrails, responses API limit, 48 tools (knowledge/coo-ocp5-observability/ai/olsconfig-mcp-fields.md)
+- MCP landscape: measured tools/annotations/headers, kubernetes header type, inspection vs INSTRUCTIONS, no routes (knowledge/coo-ocp5-observability/ai/observability-mcp-servers.md)
+
+## 2026-12-04 22:46
+- SKILL.md: T4 wording matches the tested refusal path (skills/crc-coo-ai/SKILL.md)
+- crc-coo-ai SKILL.md: spec S1-S9, rules, workflow, notes (header types, filter rationale, approval, models), tests T1-T10 (skills/crc-coo-ai/SKILL.md)
+
+## 2026-12-04 22:45
+- setup: status shows both containers + filter strip count; unset approvalType = never (skills/crc-coo-ai/scripts/setup.sh)
+
+## 2026-12-04 22:34
+- setup: filter sidecar (mcp-filter.py ConfigMap, ubi9/python-312-minimal digest) in front of cluster-health-mcp; probe asserts no `<INSTRUCTIONS>` (skills/crc-coo-ai/scripts/setup.sh)
+
+## 2026-12-04 22:33
+- mcp-filter.py: per-connection TLS handshake + explicit close (skills/crc-coo-ai/scripts/mcp-filter.py)
+- mcp-filter.py: per-connection TLS handshake + explicit close (skills/crc-coo-ai/scripts/mcp-filter.py)
+
+## 2026-12-04 22:32
+- mcp-filter.py: TLS sidecar proxy stripping `<INSTRUCTIONS>` from cluster-health MCP results (OLS tool-result inspection) (skills/crc-coo-ai/scripts/mcp-filter.py)
+
+## 2026-12-04 22:04
+- olstest.py: OLS streaming_query harness with auto approval + tool-sequence grading (skills/crc-coo-ai/scripts/olstest.py)
+
+## 2026-12-04 22:02
+- setup: default approvalType tool_annotations (user decision; write tools still gated) (skills/crc-coo-ai/scripts/setup.sh)
+- setup: default approvalType tool_annotations (user decision; write tools still gated) (skills/crc-coo-ai/scripts/setup.sh)
+
+## 2026-12-04 21:57
+- setup: header type kubernetes (user token), CHA header kubernetes-authorization, get_incidents time_range in hours + min_severity (skills/crc-coo-ai/scripts/setup.sh)
+
+## 2026-12-04 21:56
+- mcpprobe: MCP_AUTH_HEADER env (CHA reads kubernetes-authorization) (skills/crc-coo-ai/scripts/mcpprobe.py)
+
+## 2026-12-04 21:53
+- crc-coo-ai: mcp-servers, probe, olsconfig, status, teardown (skills/crc-coo-ai/scripts/setup.sh)
+
+## 2026-12-04 21:52
+- OLSConfig merge-patch calculator with previous-value annotation for restore (skills/crc-coo-ai/scripts/olsconfig.py)
+
+## 2026-12-04 21:51
+- stdlib streamable-HTTP MCP probe (list/call) (skills/crc-coo-ai/scripts/mcpprobe.py)
+
+## 2026-12-04 21:45
+- Simulated incident results (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- SKILL.md: noise-alert silence (S5b), PDB silenced by noobaa-operator (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-04 21:44
+- SKILL.md: noise-alert silence (S7a) (skills/crc-tracing-config/SKILL.md)
+- SKILL.md: incident-simulate/clear (S10, S11), UWM note, measured grouping (skills/crc-coo-config/SKILL.md)
+- SKILL.md: ENABLE_UWM / User Workload Monitoring (skills/crc-post-setup-config/SKILL.md)
+
+## 2026-12-04 21:43
+- Mapped output indentation (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 21:34
+- trace_init 2.2.1 (skills/crc-coo-config/scripts/setup.sh)
+- fix: python snippets in quoted heredoc variables (quoting bug) (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 21:33
+- incident-simulate / incident-clear stages (UWM PrometheusRule + crash-looping Deployment; verifies firing + cluster_health_components_map + korrel8r) (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 21:31
+- mcg stage silences ODFNodeMTULessThan9000 (idempotent, 1y); teardown expires own silence (skills/crc-odf-mcg-config/scripts/setup.sh)
+- operators stage silences GoogleCloudExporterDeprecationWarning (idempotent, 1y); teardown expires own silence (skills/crc-tracing-config/scripts/setup.sh)
+
+## 2026-12-04 21:30
+- enableUserWorkload: ENABLE_UWM=true|false, preserves live value when unset; Part 1 reports/waits UWM (skills/crc-post-setup-config/scripts/setup.sh)
+
+## 2026-12-04 21:29
+- enableUserWorkload: ENABLE_UWM=true|false, preserves live value when unset; Part 1 reports/waits UWM (skills/crc-post-setup-config/apply-monitoring-config.sh)
+
+## 2026-12-04 21:27
+- Phase 5 findings (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+- Phase 5 findings (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-04 21:26
+- SKILL.md: datasource stage (S9), silences note, CHA mcp subcommand (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 21:25
+- datasource stage: default PersesGlobalDatasource + proxy query + x509 restart workaround (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 21:19
+- SKILL.md with spec S1-S8, rules, workflow, notes (skills/crc-tracing-config/SKILL.md)
+
+## 2026-12-04 21:18
+- Phase 4 tracing findings (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+- Phase 4 tracing findings (knowledge/coo-ocp5-observability/backends/tracing-options.md)
+
+## 2026-12-04 21:16
+- collector stage waits for rollout (skills/crc-tracing-config/scripts/setup.sh)
+- collector config uses otlp_grpc and k8s_attributes (0.158 deprecations) (skills/crc-tracing-config/scripts/setup.sh)
+
+## 2026-12-04 21:15
+- trace_init 1.0.1 (skills/crc-tracing-config/scripts/setup.sh)
+- gateway gRPC port name is otlp-grpc (skills/crc-tracing-config/scripts/setup.sh)
+
+## 2026-12-04 21:13
+- Full stages: tempo, collector, all, verify, status, teardown (skills/crc-tracing-config/scripts/setup.sh)
+
+## 2026-12-04 21:11
+- stdlib OTLP/HTTP JSON test-trace sender (skills/crc-tracing-config/scripts/tracegen.py)
+
+## 2026-12-04 21:09
+- crc-tracing-config: initial setup.sh (precheck, operators, status) (skills/crc-tracing-config/scripts/setup.sh)
+
+## 2026-12-04 21:07
+- ConsolePlugin names per UIPlugin (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+
+## 2026-12-04 21:06
+- Measured Logging 6.7 results on CRC (knowledge/coo-ocp5-observability/backends/loki-and-clf.md)
+- SKILL.md with spec S1-S9, rules, workflow, notes (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-04 21:03
+- verify waits until loggen pod >=180s old; window clipped to pod start (skills/crc-logging-config/scripts/setup.sh)
+
+## 2026-12-04 21:02
+- Console plugin check selects UIPlugin-owned ConsolePlugins (covers logging-view-plugin) (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 21:00
+- Full stages: storage, lokistack, forwarder, loggen, all, verify, status, teardown (skills/crc-logging-config/scripts/setup.sh)
+
+## 2026-12-04 20:53
+- coo-ocp5-observability: noobaa core HA standby and CNPG PDB alert notes (knowledge/coo-ocp5-observability/backends/object-store-on-crc.md)
+- SKILL.md 1.1.0: S5a disableCoreHA, core HA standby and CNPG PDB alert notes, updated sizing (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-04 20:52
+- mcg stage: set NooBaa disableCoreHA=true by default (HA standby core never Ready on CRC → KubeStatefulSetReplicasMismatch); MCG_CORE_HA=true opt-out (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:44
+- crc-logging-config: initial setup.sh (precheck, operators, status) (skills/crc-logging-config/scripts/setup.sh)
+
+## 2026-12-04 20:42
+- coo-ocp5-observability: object-store-on-crc measured results, CSISnapshot blocker, OBC finalizer race, curl sigv4 403 (knowledge/coo-ocp5-observability/backends/object-store-on-crc.md)
+- Initial SKILL.md: Specification S1-S8, rules, stages, OBC consumption, CRC CSISnapshot / ODF 5.0 defaults / OBC finalizer race notes (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-04 20:41
+- Add teardown stage (refuses with OBCs present, CONFIRM=yes, Retained PV cleanup); version 1.0.0 (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:40
+- obc-test cleanup: delete OBC and wait for Secret release before deleting the namespace (provisioner finalizer race) (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:35
+- obc-test: replace curl --aws-sigv4 (curl 7.76.1 lacks x-amz-content-sha256 → 403) with stdlib SigV4 probe s3probe.py (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:34
+- obc-test: replace curl --aws-sigv4 (curl 7.76.1 lacks x-amz-content-sha256 → 403) with stdlib SigV4 probe s3probe.py (skills/crc-odf-mcg-config/scripts/s3probe.py)
+
+## 2026-12-04 20:33
+- Add obc-test stage (temporary OBC + S3 PUT/GET/LIST/DELETE via curl --aws-sigv4, PSA restricted pod) (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:26
+- Add snapshot-capability stage (CSISnapshot, irreversible, CONFIRM=yes), snapshot CRD pre-check in mcg, timeout diagnostics (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:08
+- Add mcg stage (StorageCluster MCG standalone + NooBaa/BackingStore waits); filter copied CSVs (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:05
+- crc-odf-mcg-config: initial setup.sh (precheck, install, status) (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-04 20:03
+- coo-ocp5-observability: update coo/incident-detection.md with Phase 1 observations (Available before ready; korrel8r fixed store URLs) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- coo-ocp5-observability: update coo/uiplugins.md with Phase 1 observations (Available before ready; korrel8r fixed store URLs) (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+- SKILL.md v2.0.0: Specification S1-S8, Rules, stage/option tables, dry-run→apply→converge workflow, korrel8r fixed store URLs, Available-before-ready note, Perses PVC note (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 20:02
+- Fix set -e abort in detect_tempo when no Tempo instance exists (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 20:01
+- Restructure setup.sh into stages install|plugins|all|status|teardown with --dry-run per stage; add troubleshooting-panel plugin (agent navigation opt-in), auto-detected logging/distributed-tracing plugins, workload rollout wait (UIPlugin Available precedes pod readiness), CONFIRM=yes teardown incl. Retained Perses PV (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 19:56
+- crc-coo-config: remove legacy install-coo.sh (invalid jsonpath wait; superseded by scripts/setup.sh) — user approved C1 (skills/crc-coo-config/install-coo.sh)
+- SKILL.md: fix prerequisite (crc-post-setup-config), OCP 5 AllNamespaces note, dry-run gate + apply steps with exit codes, drop legacy steps, Perses URL and v1alpha2 notes (skills/crc-coo-config/SKILL.md)
+
+## 2026-12-04 19:55
+- Fix setup.sh for COO v1.5.5 on OCP 5: AllNamespaces OperatorGroup (remove targetNamespaces), poll Subscription installedCSV before waiting, wait UIPlugin condition=Available + Degraded check, add --dry-run with DRY_RUN_RESULT, exit non-zero on timeouts (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-04 19:54
+- coo-ocp5-observability: coo index (knowledge/coo-ocp5-observability/coo/index.md)
+- coo-ocp5-observability: backends index (knowledge/coo-ocp5-observability/backends/index.md)
+- coo-ocp5-observability: ai index (knowledge/coo-ocp5-observability/ai/index.md)
+
+## 2026-12-04 19:47
+- coo-ocp5-observability: index audit (knowledge/coo-ocp5-observability/index.md)
+- coo-ocp5-observability: indexes (knowledge/coo-ocp5-observability/index.md)
+- **Creation**: Generated knowledge bundle `knowledge/coo-ocp5-observability/` with 11 concept(s).
+- **Update**: Updated `knowledge/index.md`.
+
+## 2026-12-04 19:46
+- coo-ocp5-observability: add concept enhancement plan and decisions (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- coo-ocp5-observability: add concept object storage on CRC (MCG standalone) (knowledge/coo-ocp5-observability/backends/object-store-on-crc.md)
+- coo-ocp5-observability: add concept tracing options on CRC (knowledge/coo-ocp5-observability/backends/tracing-options.md)
+
+## 2026-12-04 19:45
+- coo-ocp5-observability: add concept Loki and CLF behaviour (knowledge/coo-ocp5-observability/backends/loki-and-clf.md)
+- coo-ocp5-observability: add concept model choice for OLS tool calls (knowledge/coo-ocp5-observability/ai/model-choice-for-tools.md)
+
+## 2026-12-04 19:44
+- coo-ocp5-observability: add concept OLSConfig 2.0.1 MCP and tool-control fields (knowledge/coo-ocp5-observability/ai/olsconfig-mcp-fields.md)
+- coo-ocp5-observability: add concept uiplugins (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+- coo-ocp5-observability: add concept Observability MCP servers landscape (knowledge/coo-ocp5-observability/ai/observability-mcp-servers.md)
+- coo-ocp5-observability: add concept Lightspeed show_timeseries Perses dashboard prerequisites (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+
+## 2026-12-04 19:43
+- coo-ocp5-observability: add concept Incident detection vs korrel8r vs Lightspeed (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- coo-ocp5-observability: add concept COO UIPlugin types and fields (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+- coo-ocp5-observability: add concept COO 1.5.5 on OCP 5 install facts (knowledge/coo-ocp5-observability/coo/coo-on-ocp5.md)
+
 ## 2026-12-03 20:23
 - ols-agentic-runs: operations index descriptions (reset race, escalation safety stops) (knowledge/ols-agentic-runs/operations/index.md)
 

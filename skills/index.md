@@ -1,9 +1,15 @@
 # Skills Index
 
-> 64 skills | Sorted by reverse chronological order (newest first).
+> 68 skills | Sorted by reverse chronological order (newest first).
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts | crc post setup, configure crc monitoring, crc tune | 2026-12-05 00:01 |
+| [crc-coo-config](./crc-coo-config/SKILL.md) | openshift, crc, observability, operator, perses, uiplugin, korrel8r, incident-detection | install coo, configure coo, cluster observability | 2026-12-05 00:00 |
+| [crc-coo-ai](./crc-coo-ai/SKILL.md) | openshift, crc, coo, lightspeed, mcp, korrel8r, incident-detection, cluster-health-analyzer | configure coo ai, coo lightspeed mcp, incident mcp, korrel8r mcp, coo ai status | 2026-12-04 23:59 |
+| [crc-tracing-config](./crc-tracing-config/SKILL.md) | openshift, crc, tracing, tempo, tempomonolithic, opentelemetry, otel, observability | install tracing, configure tracing, tempo crc, opentelemetry collector, distributed tracing | 2026-12-04 23:43 |
+| [crc-odf-mcg-config](./crc-odf-mcg-config/SKILL.md) | openshift, crc, odf, mcg, noobaa, object-storage, s3, obc | install mcg, odf mcg standalone, object storage crc, noobaa | 2026-12-04 23:39 |
+| [crc-logging-config](./crc-logging-config/SKILL.md) | openshift, crc, logging, loki, lokistack, clusterlogforwarder, vector, observability | install logging, configure logging, lokistack crc, log forwarding, openshift logging | 2026-12-04 23:35 |
 | [crc-ols-agents-demo](./crc-ols-agents-demo/SKILL.md) | openshift, crc, lightspeed, agentic, demo, approval | prep agentic ols, trigger agentic ols, review agentic ols, approve agentic ols, revise agentic ols, deny agentic ols, agentic ols status, reset agentic ols, teardown agentic ols, walk agentic ols, continue agentic ols | 2026-12-03 20:21 |
 | [agentfs-eval](./agentfs-eval/SKILL.md) | agentfs, eval, maturity, guardrails, audit | eval agentfs, eval agentfs workspace, eval agentfs template, agentfs health, agentfs status, agentfs score, maturity check, check violations, self audit | 2026-12-03 14:04 |
 | [agentfs-setup](./agentfs-setup/SKILL.md) | agentfs, setup, scaffolding, guardrails, sync | setup agentfs, sync agentfs, upgrade agentfs | 2026-12-03 13:20 |
@@ -44,14 +50,12 @@
 | [spec-kit-setup](./spec-kit-setup/SKILL.md) | speckit, specify, cli, setup, installation | install spec-kit, setup specify, upgrade spec-kit | 2026-11-24 13:23 |
 | [crc-install](./crc-install/SKILL.md) | crc, openshift-local, install, upgrade, libvirt, ssh, vm-access | install crc, upgrade crc, uninstall crc, crc install status, log into crc vm | 2026-11-23 16:10 |
 | [crc-cmd](./crc-cmd/SKILL.md) | openshift, crc, wrapper, shell | install crcstart, install crcstop, crc wrapper | 2026-11-23 15:17 |
-| [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts | crc post setup, configure crc monitoring, crc tune | 2026-11-23 14:52 |
 | [hermes-install](./hermes-install/SKILL.md) | hermes, install, bootstrap, agent | install hermes, hermes install status | 2026-11-22 21:53 |
 | [hermes-desktop-fixes](./hermes-desktop-fixes/SKILL.md) | hermes, desktop, electron, fix, wayland | fix hermes desktop, hermes desktop health | 2026-11-22 21:26 |
 | [goose-corp-provider](./goose-corp-provider/SKILL.md) | goose, corp, custom-provider, redhat, model-service | configure goose corp, goose corp provider, corp model provider, rotate corp key, corp status | 2026-11-22 12:24 |
 | [litellm-vertex-ai-proxy](./litellm-vertex-ai-proxy/SKILL.md) | litellm, vertex-ai, gcp, proxy, systemd | setup litellm vertex, vertex ai proxy, litellm vertex, refresh litellm models | 2026-11-22 10:19 |
 | [agentflow-fuseki](./agentflow-fuseki/SKILL.md) | fuseki, jena, sparql, rdf, infrastructure, service | setup fuseki, start fuseki, stop fuseki, fuseki status | 2026-11-19 16:53 |
 | [agentfs-git-push](./agentfs-git-push/SKILL.md) | agentfs, git, safety, pre-push, guardrail | git push safety, pre-push scan, hey git workflow, hey git, git | 2026-11-19 16:53 |
-| [crc-coo-config](./crc-coo-config/SKILL.md) | openshift, crc, observability, operator, perses | install coo, configure coo, cluster observability | 2026-11-19 16:53 |
 | [crc-nad-dynamic-plugin-config](./crc-nad-dynamic-plugin-config/SKILL.md) | openshift, crc, networking, console-plugin, helm | install nad plugin, nad console plugin, network attachment | 2026-11-19 16:53 |
 | [crc-nmstate-config](./crc-nmstate-config/SKILL.md) | openshift, crc, networking, nmstate, operator | install nmstate, configure nmstate, nmstate operator | 2026-11-19 16:53 |
 | [crc-noo-config](./crc-noo-config/SKILL.md) | openshift, crc, networking, observability, operator, ebpf | install noo, configure noo, network observability | 2026-11-19 16:53 |

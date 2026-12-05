@@ -2,8 +2,9 @@
 name: crc-post-setup-config
 description: >
   crc post setup, configure crc monitoring, crc tune
+user-invocable: true
 metadata:
-  version: "1.4.0"
+  version: "1.5.2"
   model-tier: T3
   tags: [openshift, crc, monitoring, configuration, alerts]
 ---
@@ -18,20 +19,21 @@ Apply post-setup configuration to an OpenShift Local (CRC) cluster. This skill c
 |------|------|-----|
 | **Cluster Monitoring** | Enables the monitoring stack with aggressive Prometheus retention (`24h` / `4GB`) | CRC disables monitoring by default; without retention limits Prometheus fills the VM disk |
 | **System Reserved Resources** | Overrides kubelet `--system-reserved` to `memory=1Gi, cpu=500m, ephemeral-storage=1Gi` via a MachineConfig | CRC's default reservation (350Mi memory) is too low and triggers the `SystemMemoryExceedsReservation` alert |
+| **User Workload Monitoring** | `enableUserWorkload` is always written. `ENABLE_UWM=true\|false` sets it; when unset, the live value is **preserved** | Needed for user PrometheusRules (e.g. `crc-coo-config incident-simulate`). Preserving it stops a re-run from silently turning UWM off |
 | **Alert Silences** | Silences `AlertmanagerReceiversNotConfigured` for 1 year | Expected on a dev cluster with no external notification receivers configured |
 | **Console Banner** | Deletes the `security-notice` ConsoleNotification ("OpenShift Local cluster is for development and testing purposes…") | Every new CRC cluster ships it as a BannerTop; noise on a known dev cluster |
 
-## Quick Run
+## Specification
 
-`scripts/setup.sh` runs Parts 1–4 in order through the helper scripts below.
-Dry-run gate first:
-
-```bash
-bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh --check   # per-part state + DRY_RUN_RESULT=CONVERGED|PENDING
-bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh           # apply all parts (or --part N)
-```
-
-Exit 0 = all parts OK, 1 = cluster unreachable or a part failed (re-run is safe), 2 = usage.
+| ID | Requirement | Verified by |
+|----|-------------|-------------|
+| S1 | Part 1: `crc config` `enable-cluster-monitoring=true`; ClusterVersion has no monitoring overrides; other overrides are kept | `--check` Part 1 lines |
+| S2 | Part 1: `cluster-monitoring-config` sets Prometheus retention `24h` / `4GB`; Prometheus and `alertmanager-main-0` are Ready | `--check` retention line; apply `✅` lines |
+| S3 | Part 1: `enableUserWorkload` is always written. `ENABLE_UWM=true\|false` sets it; when unset, the live value is preserved | `ENABLE_UWM=… --part 1 --check` |
+| S4 | Part 2: MachineConfig `99-z-crc-system-reserved-override` exists (memory 1Gi, cpu 500m, ephemeral-storage 1Gi); MachineConfigPool `master` reaches `Updated=True` | `--check` Part 2 line; apply `✅ MachineConfigPool master updated` |
+| S5 | Part 3: `AlertmanagerReceiversNotConfigured` has an active silence; a re-run creates no duplicate | `--check` Part 3 line |
+| S6 | Part 4: ConsoleNotification `security-notice` is absent | `--check` Part 4 line |
+| S7 | `--check` changes nothing and prints `DRY_RUN_RESULT=CONVERGED\|PENDING`; after an apply it is CONVERGED | `--check` after apply |
 
 ## Rules
 
@@ -42,98 +44,52 @@ If a command fails, report the actual error — do not guess.
 Do NOT skip steps or combine multiple operations into one step.
 Execute each step in order and verify before proceeding.
 
-## Steps
+Do NOT stop CRC (`crcstop`, `crc stop`) while Part 2 reboots the node.
 
-### Part 1 — Enable Cluster Monitoring
+## Workflow
 
-1. **Verify the cluster is reachable**
-   ```bash
-   oc whoami
-   oc cluster-info
-   ```
+Script: `bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh [--part N] [--check|--dry-run]`
 
-2. **Set the CRC config flag**
-   This persists across `crc delete` + `crc start`, so a fresh cluster will also enable monitoring:
-   ```bash
-   crc config set enable-cluster-monitoring true
-   ```
+### Step 1 — Dry-run
 
-3. **Remove the monitoring overrides from ClusterVersion**
-   CRC disables monitoring by adding `unmanaged: true` overrides to the ClusterVersion resource for the `cluster-monitoring-operator` Deployment and the `monitoring` ClusterOperator. Remove **only** these two entries while keeping all other overrides intact.
+```bash
+bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh --check
+```
 
-   - Fetch the current overrides:
-     ```bash
-     oc get clusterversion version -o jsonpath='{.spec.overrides}' | python3 -m json.tool
-     ```
-   - Build a new overrides list that excludes the two monitoring entries:
-     - `{"kind":"Deployment","name":"cluster-monitoring-operator","namespace":"openshift-monitoring"}`
-     - `{"kind":"ClusterOperator","name":"monitoring"}`
-   - Patch the ClusterVersion with the filtered list:
-     ```bash
-     oc patch clusterversion version --type=json \
-       -p '[{"op":"replace","path":"/spec/overrides","value": <filtered list> }]'
-     ```
-   - If the overrides array is already free of monitoring entries, skip this step.
+- `DRY_RUN_RESULT=CONVERGED` → report "already configured" and stop.
+- `DRY_RUN_RESULT=PENDING` → copy the per-part lines into your reply. Go to Step 2.
+- Any other output or a non-zero exit → STOP. Report the output.
 
-4. **Wait for the openshift-monitoring namespace to become active**
-   ```bash
-   oc wait --for=jsonpath='{.status.phase}'=Active namespace/openshift-monitoring --timeout=300s
-   ```
+### Step 2 — Apply
 
-5. **Apply the cluster-monitoring-config ConfigMap with retention tuning**
-   ```bash
-   bash <skill-dir>/apply-monitoring-config.sh
-   ```
-   This applies:
-   - `retention: 24h` — keep only 24 hours of metrics (default is 15 days)
-   - `retentionSize: "4GB"` — hard cap on TSDB disk usage
-   - Reduced CPU/memory requests for Prometheus and Alertmanager to fit CRC
+```bash
+bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh
+```
 
-6. **Wait for the monitoring stack to roll out**
-   ```bash
-   oc rollout status deployment/cluster-monitoring-operator -n openshift-monitoring --timeout=300s
-   oc wait --for=condition=Ready pod -l app.kubernetes.io/name=prometheus -n openshift-monitoring --timeout=600s
-   ```
+Use `--part N` to apply one part only. Set `ENABLE_UWM=true|false` only when
+the user asks to change User Workload Monitoring.
+Done when: exit 0 and `✅ Done. No manual restart needed …`. Part 2 can take
+up to 20 minutes while the node reboots.
 
-### Part 2 — Tune Kubelet System-Reserved Resources
+### Step 3 — Confirm convergence
 
-7. **Apply the system-reserved override MachineConfig**
-   ```bash
-   bash <skill-dir>/apply-system-reserved.sh
-   ```
-   The script creates a MachineConfig (`99-z-crc-system-reserved-override`) that overrides
-   `/etc/node-sizing-enabled.env` with higher values. It sorts after CRC's built-in
-   `99-node-sizing-for-crc` MC so the override wins during rendering.
-   - `SYSTEM_RESERVED_MEMORY=1Gi` (default: 350Mi — too low, triggers alert)
-   - `SYSTEM_RESERVED_CPU=500m` (default: 200m)
-   - `SYSTEM_RESERVED_ES=1Gi` (default: 350Mi)
+```bash
+bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh --check
+```
 
-   The machine-config-daemon applies it by **rebooting the node by itself** about a minute later
-   (verified on OCP 5.0: `Performing post config change action: Reboot`). No manual restart.
-   Wait until `oc get mcp master` shows `UPDATED=True` on the new rendered config (`setup.sh` waits).
-   Do NOT run `crcstop` during that reboot: the guest ignores ACPI while rebooting, `crcstop` force-kills
-   it after 420 s, and the next start fails on a stale `~/.crc/machines/crc/docker.sock`.
-   Afterwards the kubelet runs with the new values (node allocatable = capacity − 1Gi memory, − 500m CPU)
-   and the `SystemMemoryExceedsReservation` alert will not fire.
+Done when: `DRY_RUN_RESULT=CONVERGED`.
 
-### Part 3 — Silence Dev-Irrelevant Alerts
+## Part Details (reference)
 
-8. **Silence noisy alerts that are expected on a CRC dev cluster**
-   ```bash
-   bash <skill-dir>/silence-alerts.sh
-   ```
-   The script:
-   - Silences `AlertmanagerReceiversNotConfigured` for 1 year (no receivers needed on a dev cluster)
-   - Skips alerts that are already silenced (safe to re-run)
-   - To add more alerts to silence, edit the `SILENCES` array in the script
+`setup.sh` performs every part. Do NOT run the parts by hand unless
+`setup.sh` fails and the user asks.
 
-### Part 4 — Remove the Console Banner
-
-9. **Delete the CRC security-notice banner**
-   ```bash
-   oc delete consolenotification security-notice   # or: setup.sh --part 4
-   ```
-   CRC creates it in every new cluster. Re-run after `crc delete` + start.
+| Part | What `setup.sh` does | Why / notes |
+|------|----------------------|-------------|
+| 1 — Monitoring | Sets `crc config enable-cluster-monitoring true`; removes **only** the two `unmanaged` ClusterVersion overrides (`Deployment cluster-monitoring-operator`, `ClusterOperator monitoring`) and keeps all others; applies `cluster-monitoring-config` (retention `24h` / `4GB`, small Prometheus/Alertmanager requests, `enableUserWorkload`); waits for the operator, Prometheus, `alertmanager-main-0` and, with UWM on, the user-workload Prometheus | The CRC flag survives `crc delete`; without retention limits Prometheus fills the VM disk |
+| 2 — System reserved | Applies MachineConfig `99-z-crc-system-reserved-override` (memory 1Gi, cpu 500m, ephemeral-storage 1Gi; it sorts after CRC's `99-node-sizing-for-crc`); waits up to 20 min for MachineConfigPool `master` `Updated=True` | The MCD reboots the node by itself (verified on OCP 5.0). Do NOT stop CRC during the reboot: `crcstop` force-kills the VM after 420 s and the next start fails on a stale `docker.sock` |
+| 3 — Silences | Creates a 1-year silence for `AlertmanagerReceiversNotConfigured`; skips it when one is already active | A dev cluster has no receivers. Silencing more alerts is a script change; ask the user first |
+| 4 — Banner | Deletes ConsoleNotification `security-notice` if present | Every new CRC cluster ships it; re-run after `crc delete` + start |
 
 ## Verification
 
@@ -148,13 +104,48 @@ Execute each step in order and verify before proceeding.
 - [ ] `AlertmanagerReceiversNotConfigured` alert is silenced:
       Active silence visible via `oc exec -n openshift-monitoring alertmanager-main-0 -c alertmanager -- curl -s 'http://localhost:9093/api/v2/silences'`
 
+## Tests
+
+| Test | Spec | Command (`setup.sh` = `bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh`) | Expected |
+|:----:|:----:|---------|----------|
+| T1 | S1, S2 | `setup.sh --part 1 --check` | `crc config … =true`, `no ClusterVersion monitoring overrides`, `retention 24h` |
+| T2 | S3 | `setup.sh --part 1 --check` (ENABLE_UWM unset) | `User Workload Monitoring: <live value> (preserved …)` |
+| T3 | S3 | `ENABLE_UWM=false setup.sh --part 1 --check` while UWM is on | Part 1 reports drift; `DRY_RUN_RESULT=PENDING`; nothing changed |
+| T4 | S4 | `setup.sh --part 2 --check`; `oc get mcp master` | `MachineConfig 99-z-crc-system-reserved-override present`; `UPDATED=True` |
+| T5 | S5 | `setup.sh --part 3` twice | second run creates no new silence |
+| T6 | S6 | `setup.sh --part 4 --check` | `no security-notice banner` |
+| T7 | S7 | `setup.sh --check` after apply | `DRY_RUN_RESULT=CONVERGED` |
+| T8 | — | `setup.sh --part 9` | exit 2 (`Unknown part`) |
+
+## Error Handling
+
+| Situation | Script behaviour | Agent action |
+|-----------|------------------|--------------|
+| Cluster unreachable | exit 1 | Start CRC / log in; re-run |
+| A part fails (patch, rollout, MCP timeout) | `❌` line, later parts still run, final `❌ One or more parts failed`, exit 1 | Report the `❌` lines verbatim. Re-run is safe |
+| Part 3 before monitoring exists | `❌ alertmanager-main-0 not found — run Part 1 first` | Run Part 1 |
+| Re-run of any part | Idempotent (`✅ no … to remove`, existing silence skipped) | None |
+| Unknown option or part | exit 2 (usage) | Fix the command |
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| Next `crc start` fails on a stale `~/.crc/machines/crc/docker.sock` | `crcstop` force-killed the VM during the Part 2 reboot | Do not stop CRC during Part 2; use crc-ctl to recover |
+| `SystemMemoryExceedsReservation` firing | Part 2 not applied, or MCP `master` not yet updated | `setup.sh --part 2`; wait for `UPDATED=True` |
+| User Workload Monitoring turned off after a re-run | Versions before 1.5.0 always wrote `false` | Since 1.5.0 the live value is kept; `ENABLE_UWM=true setup.sh --part 1` |
+| Console banner back | New cluster after `crc delete` | `setup.sh --part 4` |
+| Prometheus fills the VM disk | Retention config missing | `setup.sh --part 1`; check `retention 24h` |
+
 ## Supporting Files
 
 Skill directory: ~/.agents/skills/crc-post-setup-config
 
+- scripts/setup.sh → entry point: Parts 1–4, `--part N`, `--check` / `--dry-run`
 - apply-monitoring-config.sh → load_skill(name: "crc-post-setup-config/apply-monitoring-config.sh")
 - apply-system-reserved.sh → load_skill(name: "crc-post-setup-config/apply-system-reserved.sh")
 - silence-alerts.sh → load_skill(name: "crc-post-setup-config/silence-alerts.sh")
+- scores.yaml → QOO scores (owned by skill-gen / skill-eval)
 
 
 ## Changelog

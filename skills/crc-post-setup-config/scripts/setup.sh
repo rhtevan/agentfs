@@ -18,7 +18,7 @@
 set -uo pipefail
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-post-setup-config" "1.4.0" 2>/dev/null || true
+trace_init "crc-post-setup-config" "1.5.2" 2>/dev/null || true
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PART=""; CHECK=false; FAIL=0; PENDING=0
@@ -60,6 +60,7 @@ print(json.dumps(kept) if len(kept) < len(ov) else "NONE")' 2>/dev/null || echo 
 }
 flag_on()       { crc config get enable-cluster-monitoring 2>/dev/null | grep -qx 'true\|.*: true'; }
 retention_set() { oc get cm cluster-monitoring-config -n openshift-monitoring -o jsonpath='{.data.config\.yaml}' 2>/dev/null | grep -q 'retention: 24h'; }
+uwm_live()      { oc get cm cluster-monitoring-config -n openshift-monitoring -o jsonpath='{.data.config\.yaml}' 2>/dev/null | grep -qE '^enableUserWorkload:[[:space:]]*true'; }
 mc_set()        { oc get mc "$MC" >/dev/null 2>&1; }
 silenced()      {
   oc exec -n openshift-monitoring alertmanager-main-0 -c alertmanager -- curl -s 'http://localhost:9093/api/v2/silences' 2>/dev/null \
@@ -71,13 +72,13 @@ banner_present() { oc get consolenotification "$BANNER" >/dev/null 2>&1; }
 # First wait until the pool's target config contains our MC, then until the node runs it.
 # The API is down during the reboot, so failed oc calls just mean "keep waiting".
 wait_mcp() {
-  local i spec st upd
-  for i in $(seq 1 24); do
+  local spec st upd
+  for _ in $(seq 1 24); do
     oc get mcp master -o jsonpath='{.spec.configuration.source[*].name}' --request-timeout=10s 2>/dev/null | grep -qw "$MC" && break
     sleep 5
   done
   echo "   ⏳ waiting for MachineConfigPool master (the MCD reboots the node by itself; do NOT crcstop now; up to 20 min)…"
-  for i in $(seq 1 240); do
+  for _ in $(seq 1 240); do
     spec=$(oc get mcp master -o jsonpath='{.spec.configuration.name}' --request-timeout=10s 2>/dev/null)
     st=$(oc get mcp master -o jsonpath='{.status.configuration.name}' --request-timeout=10s 2>/dev/null)
     upd=$(oc get mcp master -o jsonpath='{.status.conditions[?(@.type=="Updated")].status}' --request-timeout=10s 2>/dev/null)
@@ -94,6 +95,13 @@ run_part1() {
     flag_on && state ok "crc config enable-cluster-monitoring=true" || state no "crc config enable-cluster-monitoring not true"
     [[ "$(monitoring_overrides)" == NONE ]] && state ok "no ClusterVersion monitoring overrides" || state no "ClusterVersion still has the monitoring overrides (unmanaged)"
     retention_set && state ok "cluster-monitoring-config retention 24h" || state no "cluster-monitoring-config missing or without retention"
+    if [[ "${ENABLE_UWM:-}" == true ]]; then
+      uwm_live && state ok "User Workload Monitoring enabled" || state no "User Workload Monitoring requested (ENABLE_UWM=true) but not enabled"
+    elif [[ "${ENABLE_UWM:-}" == false ]]; then
+      uwm_live && state no "User Workload Monitoring enabled but ENABLE_UWM=false" || state ok "User Workload Monitoring disabled"
+    else
+      echo "   ℹ️  User Workload Monitoring: $(uwm_live && echo enabled || echo disabled) (preserved; set ENABLE_UWM=true|false to change)"
+    fi
     return 0
   fi
   crc config set enable-cluster-monitoring true >/dev/null && echo "   ✅ crc config enable-cluster-monitoring=true" || { echo "   ❌ crc config set failed"; FAIL=1; }
@@ -116,6 +124,11 @@ run_part1() {
   for _ in $(seq 1 60); do oc get pod alertmanager-main-0 -n openshift-monitoring >/dev/null 2>&1 && break; sleep 10; done
   oc wait --for=condition=Ready pod/alertmanager-main-0 -n openshift-monitoring --timeout=300s >/dev/null 2>&1 \
     && echo "   ✅ alertmanager-main-0 Ready" || { echo "   ❌ alertmanager-main-0 not Ready"; FAIL=1; }
+  if uwm_live; then
+    for _ in $(seq 1 60); do oc get pod -l app.kubernetes.io/name=prometheus -n openshift-user-workload-monitoring -o name 2>/dev/null | grep -q . && break; sleep 10; done
+    oc wait --for=condition=Ready pod -l app.kubernetes.io/name=prometheus -n openshift-user-workload-monitoring --timeout=600s >/dev/null 2>&1 \
+      && echo "   ✅ User Workload Monitoring prometheus Ready" || { echo "   ❌ User Workload Monitoring prometheus not Ready"; FAIL=1; }
+  fi
   trace_step 2 "enable_monitoring" "$FAIL" "" 2>/dev/null || true
 }
 

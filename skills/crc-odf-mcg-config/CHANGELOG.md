@@ -1,0 +1,9 @@
+# crc-odf-mcg-config Changelog
+
+| Updated | Change |
+|---------|--------|
+| 2026-12-04 23:39 | v1.2.1 — SKILL.md: Phase 7 quality — user-invocable frontmatter; SKILL.md: spec order (1/2); SKILL.md: spec order (2/2); SKILL.md: anti-fabrication rule; SKILL.md: workflow as Steps 1-5 with full script paths and completion criteria; SKILL.md: Tests T1-T8, Error Handling, Troubleshooting, Supporting Files |
+| 2026-12-04 21:45 | v1.2.0 — mcg stage silences ODFNodeMTULessThan9000 (idempotent, 1y); teardown expires own silence; SKILL.md: noise-alert silence (S5b), PDB silenced by noobaa-operator |
+| 2026-12-04 20:53 | v1.1.0 — mcg stage: set NooBaa disableCoreHA=true by default (HA standby core never Ready on CRC → KubeStatefulSetReplicasMismatch); MCG_CORE_HA=true opt-out; SKILL.md 1.1.0: S5a disableCoreHA, core HA standby and CNPG PDB alert notes, updated sizing |
+| 2026-12-04 20:42 | v1.0.0 — Add teardown stage (refuses with OBCs present, CONFIRM=yes, Retained PV cleanup); version 1.0.0; Initial SKILL.md: Specification S1-S8, rules, stages, OBC consumption, CRC CSISnapshot / ODF 5.0 defaults / OBC finalizer race notes |
+| 2026-12-04 20:40 | v0.1.0 — crc-odf-mcg-config: initial setup.sh (precheck, install, status); Add mcg stage (StorageCluster MCG standalone + NooBaa/BackingStore waits); filter copied CSVs; Add snapshot-capability stage (CSISnapshot, irreversible, CONFIRM=yes), snapshot CRD pre-check in mcg, timeout diagnostics; Add obc-test stage (temporary OBC + S3 PUT/GET/LIST/DELETE via curl --aws-sigv4, PSA restricted pod); obc-test: replace curl --aws-sigv4 (curl 7.76.1 lacks x-amz-content-sha256 → 403) with stdlib SigV4 probe s3probe.py; obc-test: replace curl --aws-sigv4 (curl 7.76.1 lacks x-amz-content-sha256 → 403) with stdlib SigV4 probe s3probe.py; obc-test cleanup: delete OBC and wait for Secret release before deleting the namespace (provisioner finalizer race) |
