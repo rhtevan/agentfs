@@ -3,7 +3,7 @@ type: Procedure
 title: Lightspeed Dashboard Creation via show_timeseries and Perses
 description: Prerequisites and pitfalls for OpenShift Lightspeed rendering inline Perses charts (show_timeseries) and saving them to a Perses dashboard through the COO monitoring plugin.
 tags: [openshift-lightspeed, perses, show_timeseries, coo, dashboards, x509]
-timestamp: 2026-12-04T23:25:00-05:00
+timestamp: 2026-12-07T15:20:00-05:00
 ---
 
 # Lightspeed Dashboard Creation via show_timeseries and Perses
@@ -93,3 +93,16 @@ hour" via the OLS API (crc-coo-ai `olstest.py`):
 All of these tools declare `readOnlyHint`, so `tool_annotations` approval
 does not prompt. **Add to dashboard was not tested**: it is a console UI
 action with no API equivalent.
+
+## Measured: memory chart of an OOM loop (crc-ols-demo, 2026-12-07)
+
+Prompt "Chart the memory working set of the cache pod in namespace ols-demo
+over the last 30 minutes" (Opus, OLS API): 1/1, 22 s, tools `list_metrics`,
+`pods_list_in_namespace`, `show_timeseries`, `execute_range_query`,
+`pods_get`. A container that climbs to its 128Mi limit in ~30 s and is
+OOMKilled renders as a **sparse, jagged** line, not a clean sawtooth: the
+30–60 s samples miss most peaks, and there are no series while the container
+is in back-off. Lightspeed said so in its answer. For a demo, present the
+chart as "memory climbs to the limit, then resets", not as exact peaks.
+Add to dashboard is still a browser-only step. crc-ols-demo `dashboard-check`
+detects the saved PersesDashboard (it mentions the namespace in its query).

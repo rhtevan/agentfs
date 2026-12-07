@@ -60,7 +60,7 @@ The operator-managed ConfigMap `korrel8r` points at fixed services:
 |--------|-----|---------------------------|
 | alert / metric | `thanos-querier.openshift-monitoring.svc:9091`, `alertmanager-main…:9094` | platform monitoring |
 | log | `logging-loki-gateway-http.openshift-logging.svc:8080` | LokiStack `logging-loki` in `openshift-logging` |
-| netflow | `loki-gateway-http.netobserv.svc:8080` | Network Observability Loki |
+| netflow | `loki-gateway-http.netobserv.svc:8080` | LokiStack `loki` in `netobserv` (tenancy `openshift-network`), created by crc-noo-config v2; verified `netflow:network` neighbours — see `network-observability.md` |
 | trace | `tempo-platform-gateway.openshift-tracing.svc.cluster.local:8080/api/traces/v1/platform/tempo/api/search` | Tempo `platform` in `openshift-tracing`, gateway + tenant `platform` |
 
 Name the backends to match these URLs. Do not edit the ConfigMap.
@@ -151,3 +151,24 @@ Other measured facts:
   `create_neighbors_graph` needs.
 - After the stage was cleared, the alerts resolved and the incident stayed
   in history.
+
+## Crash-loop alerts on OCP 5 (measured 2026-12-07, `crc-incident-demo`)
+
+- The platform scrapes kube-state-metrics every **2 min** (ServiceMonitor
+  `kube-state-metrics`, `interval: 2m0s`).
+- The crash-looping pod's container status alternates between
+  `terminated/Error` and `waiting/CrashLoopBackOff`.
+- Result: `kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}`
+  had **no series at all**, even with `max_over_time(...[10m])`, while the
+  pod restarted 5 times. A rule on it never fired.
+- Reliable instead, per pod:
+  `restarts_total >= 2 and on (namespace, pod, container) ready == 0`.
+  With `for: 1m` it fired about 2 min after the first crash, and it
+  resolved 35–102 s after the fix (the old pod's series disappear).
+- `GooseCrashLooping` in `crc-coo-config incident-simulate` used
+  `waiting_reason`. It fired in an earlier run, but it was unreliable.
+  crc-coo-config v2.2.6 switched it to restarts plus ready (validated
+  server-side; not re-run live, because its critical sibling opens an
+  AgenticRun).
+- A rerun ~3 min after a resolve joined the **same** incident group
+  (same `group_id`).

@@ -53,6 +53,16 @@ Prometheus: `thanos-querier.openshift-monitoring.svc:9091`; Alertmanager:
 `alertmanager-main.openshift-monitoring.svc:9094`. There is **no**
 `observability/logs` toolset.
 
+The ConfigMap is operator-managed, and OLSConfig cannot change toolsets
+(`mcpKubeServerConfig` has only `timeout`).
+`experimental_enable_target_compatibility_tool_filters = true` hides tools
+whose backend is absent: the `netobserv` tools (`netobserv_list_flows`,
+`netobserv_export_flows`, `netobserv_get_flow_metrics`) appeared only after
+a FlowCollector existed, without a restart (measured 2026-12-07; see
+`../coo/network-observability.md`). Upstream openshift-mcp-server also has
+`incidents`, `korrel8r`, `alertmanagement` and `logs` toolsets, which OLS
+2.0.1 does not enable.
+
 ## Hazards
 
 - The built-in server is **writable and destructive-capable**

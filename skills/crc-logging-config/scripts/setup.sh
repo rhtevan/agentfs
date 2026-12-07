@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2015  # 'probe && plan "=…" || plan "+…"' is safe: plan() always returns 0
 # setup.sh — OpenShift Logging 6.x on CRC: Loki Operator + LokiStack on MCG
 # object storage, Cluster Logging Operator + ClusterLogForwarder scoped to
 # selected namespaces, a test log generator, verification and teardown.
@@ -14,7 +15,11 @@
 #               'collector': application logs from LOG_NAMESPACES only → LokiStack.
 #   loggen      Test workload 'goose-loggen' in LOGGEN_NS (PSA restricted,
 #               one numbered line per second).
+#   loggen-remove  Delete only the 'goose-loggen' Deployment (namespace and
+#               logging stack kept). Requires CONFIRM=yes.
 #   all         operators storage lokistack forwarder loggen.
+#               NOTE: 'all' re-applies the forwarder with the current
+#               LOG_NAMESPACES — pass the same list every time.
 #   verify      Loki completeness for goose-loggen (sequence gaps/duplicates,
 #               cross-check with oc logs) and namespace isolation.
 #   status      Read-only state report.
@@ -38,8 +43,10 @@
 
 set -euo pipefail
 
+# shellcheck source=/dev/null  # optional trace library, may be absent
+
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-logging-config" "1.0.1" 2>/dev/null || true
+trace_init "crc-logging-config" "1.1.0" 2>/dev/null || true
 
 LOKI_NS="openshift-operators-redhat"
 LOG_NS="openshift-logging"
@@ -63,11 +70,22 @@ LOGGEN="goose-loggen"
 LOGGEN_IMAGE="${LOGGEN_IMAGE:-registry.access.redhat.com/ubi9/ubi-minimal:latest}"
 MANAGED_LABEL="app.kubernetes.io/managed-by=crc-logging-config"
 
-usage() { sed -n '2,38p' "$0"; }
+usage() { sed -n '2,42p' "$0"; }
+
+# LOG_NAMESPACES: accept commas and/or spaces; store comma-joined (the form
+# clf_ns() returns, so the dry-run comparison is exact). Names are DNS labels;
+# '*' globs are allowed (CLF includes).
+LOG_NAMESPACES=$(tr ' ' ',' <<<"$LOG_NAMESPACES" | tr -s ',' | sed 's/^,//; s/,$//')
+IFS=',' read -r -a _NS_LIST <<<"$LOG_NAMESPACES"
+(( ${#_NS_LIST[@]} > 0 )) || { echo "LOG_NAMESPACES is empty" >&2; exit 2; }
+for _n in "${_NS_LIST[@]}"; do
+  [[ "$_n" =~ ^[a-z0-9*]([-a-z0-9*]{0,61}[a-z0-9*])?$ ]] || { echo "Invalid namespace in LOG_NAMESPACES: '$_n'" >&2; exit 2; }
+done
+
 STAGE=""; DRY=false
 for a in "$@"; do
   case "$a" in
-    precheck|operators|storage|lokistack|forwarder|loggen|all|verify|status|teardown)
+    precheck|operators|storage|lokistack|forwarder|loggen|loggen-remove|all|verify|status|teardown)
       [[ -z "$STAGE" ]] || { usage >&2; exit 2; }; STAGE="$a" ;;
     --dry-run) DRY=true ;;
     -h|--help) usage; exit 0 ;;
@@ -105,7 +123,7 @@ stage_precheck() {
   echo "1. Pre-checks..."
   oc whoami >/dev/null 2>&1 || die "Cannot connect to the cluster."
   echo "   ✅ Connected as $(oc whoami); OCP $(oc get clusterversion version -o jsonpath='{.status.desired.version}')"
-  [[ "$STAGE" == "status" || "$STAGE" == "teardown" ]] && return 0
+  [[ "$STAGE" == "status" || "$STAGE" == "teardown" || "$STAGE" == "loggen-remove" ]] && return 0
   local nb; nb=$(oc get noobaa noobaa -n openshift-storage -o jsonpath='{.status.phase}' 2>/dev/null || true)
   [[ "$nb" == "Ready" ]] || die "MCG/NooBaa not Ready (phase='$nb'). Run the crc-odf-mcg-config skill first."
   echo "   ✅ MCG (NooBaa) Ready"
@@ -440,6 +458,27 @@ EOF
   trace_step 6 "loggen" 0 "" 2>/dev/null || true
 }
 
+# ── Stage: loggen-remove ──────────────────────────────────────────────
+loggen_pods() { oc get pods -n "$LOGGEN_NS" -l app="$LOGGEN" --no-headers 2>/dev/null | wc -l; }
+stage_loggen_remove() {
+  echo ""; echo "== loggen-remove =="
+  if $DRY; then
+    if exists deploy "$LOGGEN" -n "$LOGGEN_NS"; then plan "- Deployment $LOGGEN in $LOGGEN_NS (namespace and logging stack kept)"
+    elif (( $(loggen_pods) > 0 )); then plan "… wait for $(loggen_pods) terminating $LOGGEN pod(s)"
+    else plan "= no Deployment $LOGGEN in $LOGGEN_NS"; fi
+    return
+  fi
+  if ! exists deploy "$LOGGEN" -n "$LOGGEN_NS" && (( $(loggen_pods) == 0 )); then
+    echo "   ✅ $LOGGEN not present in $LOGGEN_NS (nothing to remove)"; return 0
+  fi
+  [[ "${CONFIRM:-}" == "yes" ]] || die "loggen-remove deletes Deployment $LOGGEN. Re-run with CONFIRM=yes after user approval."
+  oc delete deploy "$LOGGEN" -n "$LOGGEN_NS" --ignore-not-found --wait=true --timeout=120s >/dev/null
+  wait_for "$LOGGEN pods gone from $LOGGEN_NS" 120 bash -c "(( \$(oc get pods -n $LOGGEN_NS -l app=$LOGGEN --no-headers 2>/dev/null | wc -l) == 0 ))" \
+    || die "$LOGGEN pods still present after 120 s."
+  echo "   ✅ $LOGGEN removed (namespace $LOGGEN_NS and logging stack kept; 'verify' needs 'loggen' again)"
+  trace_step 7 "loggen-remove" 0 "" 2>/dev/null || true
+}
+
 # ── Stage: verify ─────────────────────────────────────────────────────
 stage_verify() {
   echo ""; echo "== verify =="
@@ -569,6 +608,7 @@ case "$STAGE" in
   lokistack) stage_lokistack ;;
   forwarder) stage_forwarder ;;
   loggen)    stage_loggen ;;
+  loggen-remove) stage_loggen_remove ;;
   all)       stage_operators; stage_storage; stage_lokistack; stage_forwarder; stage_loggen ;;
   verify)    stage_verify ;;
   status)    stage_status ;;

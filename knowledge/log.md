@@ -2,6 +2,48 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-07 15:29
+- network-observability: two-LokiStack auto-detect pitfall (crc-coo-config v2.2.7) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 15:15
+- enhancement-plan: Phase 13 row (crc-ols-demo G13) (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- lightspeed-dashboards: measured OOM memory chart (sparse) from crc-ols-demo (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+
+## 2026-12-07 14:52
+- coo-ocp5-observability: GooseCrashLooping fixed in crc-coo-config 2.2.6 (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-07 14:48
+- coo-ocp5-observability: crash-loop alerting on OCP 5 (KSM 2m scrape, waiting_reason not captured; restarts+ready works) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-07 14:47
+- coo-ocp5-observability: Phase 12 done (crc-incident-demo G12 results) (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 14:10
+- Record Phase 11 result (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 14:09
+- Toolsets are operator-managed; netobserv tools appear once a FlowCollector exists (measured) (knowledge/coo-ocp5-observability/ai/olsconfig-mcp-fields.md)
+- netflow store row: LokiStack loki in netobserv, verified (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- Index network-observability.md (knowledge/coo-ocp5-observability/coo/index.md)
+
+## 2026-12-07 14:08
+- Add NOO 2.0 integration reference: korrel8r netflow, incident detection, Lightspeed netobserv toolset (measured) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 13:55
+- Join Phase 10 row into the decision table (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- Record Phase 10 result (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 13:14
+- Measured: deleted-namespace logs not queryable through the gateway (knowledge/coo-ocp5-observability/backends/loki-and-clf.md)
+- Chosen setup: LOG_NAMESPACES includes demo namespaces (revised D2) (knowledge/coo-ocp5-observability/backends/loki-and-clf.md)
+
+## 2026-12-07 13:13
+- Record D-D6, D-R1 done, Phase 9 result and deleted-namespace finding (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 12:54
+- Update enhancement-plan frontmatter tags and timestamp (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- Add NOO + demo skills extension: decisions, phases 8-14, gates G9-G14, Phase 8 findings (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
 ## 2026-12-07 12:35
 - Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/sdm-integration-for-agentfs.md)
 - Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/operational-pattern-classification.md)

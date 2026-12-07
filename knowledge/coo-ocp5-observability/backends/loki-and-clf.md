@@ -68,9 +68,11 @@ is on `stable-6.7`.
 
 ## Chosen CRC setup
 
-Collect only from `goose` (`includes: [{namespace: goose}]`), with no
-infra/audit inputs, one pipeline per input, a per-container rate limit,
-LokiStack `1x.demo`, and 2-day retention. The skill is `crc-logging-config`.
+Collect only from selected namespaces: `goose` plus the demo namespaces
+`incident-demo` and `ols-demo` (`LOG_NAMESPACES`, revised D2, 2026-12-07),
+with no infra/audit inputs, one pipeline per input, a per-container rate
+limit, LokiStack `1x.demo`, and 2-day retention. The skill is
+`crc-logging-config`.
 
 ## Measured on CRC (OCP 5.0.0, Logging 6.7.0)
 
@@ -92,6 +94,11 @@ LokiStack `1x.demo`, and 2-day retention. The skill is `crc-logging-config`.
 - Ingest-latency trap: a query window that ends 60 s ago and starts at
   pod start is empty for the first ~1–2 min. Wait ≥ 180 s before
   asserting.
+- **Deleted namespace = invisible logs** (2026-12-07). The gateway
+  (`openshift-logging` tenancy) authorizes per namespace. After a namespace
+  is deleted, a query that names it returns `You don't have permission to
+  access this tenant` even for kubeadmin, and broad queries omit it. The
+  data stays until retention. Keep demo namespaces on reset.
 - korrel8r (COO) resolved `log:application` from a goose Pod as soon as
   `logging-loki` existed, with no extra configuration.
 - The COO Logging UIPlugin creates ConsolePlugin `logging-view-plugin`, not

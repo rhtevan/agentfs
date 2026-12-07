@@ -1,0 +1,6 @@
+# crc-incident-demo Changelog
+
+| Updated | Change |
+|---------|--------|
+| 2026-12-07 15:27 | v1.0.1 — crc-incident-demo demo.sh: code-hash template annotation so app code changes roll the pods; crc-incident-demo SKILL.md: S2 code hash, version row 1.0.1; crc-incident-demo SKILL.md: scripted Step 3 (reset/teardown) |
+| 2026-12-07 14:46 | v1.0.0 — crc-incident-demo: backend app (DATABASE_URL validation, crash on bad config); crc-incident-demo: frontend app (1 call/s, 502 on backend failure, /metrics counter); crc-incident-demo: evidence.py (Loki backend ERROR / frontend 502 lines, korrel8r neighbours of the frontend pod); crc-incident-demo: demo.sh stages prep/trigger/fix/status/evidence/reset/teardown/walk/continue with --dry-run, CONFIRM gates, CRITICAL=yes; crc-incident-demo: teardown refusal names what it deletes; crc-incident-demo: shellcheck SC2015 fix; crc-incident-demo: crash alert = restarts>=2 and ready==0 (KSM scraped every 2m on OCP 5; waiting_reason missed); trigger waits on restarts/ready; crc-incident-demo: trigger shows the backend ERROR (--previous) and a frontend 502 line; measured resolve time; reset refusal names runs only when present; crc-incident-demo: SKILL.md v1.0.0 (spec S1-S11, rules, routing, states, measured, tests T1-T11); crc-incident-demo: Supporting Files format + References section |

@@ -4,7 +4,7 @@ description: >
   install coo, configure coo, cluster observability
 user-invocable: true
 metadata:
-  version: "2.2.5"
+  version: "2.2.7"
   model-tier: T3
   tags: [openshift, crc, observability, operator, perses, uiplugin, korrel8r, incident-detection]
 ---
@@ -67,7 +67,7 @@ Script: `bash ~/.agents/skills/crc-coo-config/scripts/setup.sh <stage> [--dry-ru
 | `all` | `install` → `plugins` → `datasource` (default) |
 | `status` | Read-only state report (`--check` is an alias) |
 | `teardown` | Deletes plugins, operator, namespace, Retained PVs (needs `CONFIRM=yes`) |
-| `incident-simulate` | `goose-crashloop` Deployment + PrometheusRule `goose-incident-test` (`GooseCrashLooping` warning, `GooseDeploymentUnavailable` critical, `for: 2m`); waits until both fire and are mapped by the health analyzer (~3–4 min); prints korrel8r neighbours (needs `CONFIRM=yes`). The rules aggregate `max by (namespace, pod, container)` / `max by (namespace, deployment)`, so the alerts do not carry kube-state-metrics scrape labels (`job`, `container=kube-rbac-proxy-main`), which an LLM read as the failing workload |
+| `incident-simulate` | `goose-crashloop` Deployment + PrometheusRule `goose-incident-test` (`GooseCrashLooping` warning, `GooseDeploymentUnavailable` critical, `for: 2m`); waits until both fire and are mapped by the health analyzer (~3–4 min); prints korrel8r neighbours (needs `CONFIRM=yes`). `GooseCrashLooping` = restarts ≥2 and never ready (v2.2.6: on OCP 5 kube-state-metrics is scraped every 2 min and `waiting_reason` CrashLoopBackOff is not captured). The rules aggregate `max by (namespace, pod, container)` / `max by (namespace, deployment)`, so the alerts do not carry kube-state-metrics scrape labels (`job`, `container=kube-rbac-proxy-main`), which an LLM read as the failing workload |
 | `incident-clear` | Deletes the simulation objects (needs `CONFIRM=yes`) |
 
 | Option / env | Effect |
@@ -194,6 +194,7 @@ Re-run `plugins` after installing Loki or Tempo to add their plugins.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | No **Observe → Logs** / **Traces** menu | `plugins` ran before the LokiStack / Tempo existed | Re-run `plugins` |
+| `plugins --dry-run` wants to change UIPlugin `logging` to `netobserv/loki` (before v2.2.7) | Auto-detect took the first LokiStack; NOO's flow store sorts first | v2.2.7 prefers `openshift-logging` and skips `netobserv`; or set `LOKISTACK=openshift-logging/logging-loki` |
 | `datasource` query fails with `x509` | Perses cached the old service CA | The stage restarts `perses` once; re-run `datasource` |
 | `incident-simulate`: `Alerts did not fire within …` | User Workload Monitoring is off | `ENABLE_UWM=true bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh --part 1` |
 | **Observe → Incidents** is empty | Correlation starts ~5 min after enablement and covers only alerts that fire later | Wait, or run `incident-simulate` |

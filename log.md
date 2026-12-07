@@ -2,6 +2,201 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-07 15:32
+- pre-push allowlist: crc-* runtime credential variables, localhost port-forward URLs, demo DATABASE_URL (.pre-push-allowlist)
+
+## 2026-12-07 15:29
+- network-observability: two-LokiStack auto-detect pitfall (crc-coo-config v2.2.7) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 15:28
+- README: 71 skills; CRC row lists logging backend and the two new demos (README.md)
+- crc-logging-config SKILL.md: wording (no false conditional matches) (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-07 15:27
+- crc-incident-demo SKILL.md: scripted Step 3 (reset/teardown) (skills/crc-incident-demo/SKILL.md)
+- crc-ols-demo SKILL.md: S7 wording (active voice) (skills/crc-ols-demo/SKILL.md)
+
+## 2026-12-07 15:26
+- crc-ols-demo SKILL.md: scripted Step 3 (reset/teardown), CNL wording (skills/crc-ols-demo/SKILL.md)
+
+## 2026-12-07 15:25
+- crc-incident-demo SKILL.md: S2 code hash, version row 1.0.1 (skills/crc-incident-demo/SKILL.md)
+
+## 2026-12-07 15:24
+- crc-incident-demo demo.sh: code-hash template annotation so app code changes roll the pods (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 15:23
+- crc-coo-config SKILL.md: troubleshooting row for the LokiStack auto-detect fix (skills/crc-coo-config/SKILL.md)
+- crc-coo-config setup.sh: detect_lokistack prefers openshift-logging, never the NOO netobserv LokiStack (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-07 15:21
+- crc-logging-config setup.sh: document shellcheck SC2015 (plan() returns 0) and SC1091 (optional trace-lib) (skills/crc-logging-config/scripts/setup.sh)
+- crc-noo-config setup.sh: document shellcheck SC2015 (plan() returns 0) and SC1091 (optional trace-lib) (skills/crc-noo-config/scripts/setup.sh)
+- crc-coo-config setup.sh: document shellcheck SC2015 (plan() returns 0) and SC1091 (optional trace-lib) (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-07 15:15
+- enhancement-plan: Phase 13 row (crc-ols-demo G13) (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- lightspeed-dashboards: measured OOM memory chart (sparse) from crc-ols-demo (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+
+## 2026-12-07 15:14
+- crc-ols-demo SKILL.md: exact knowledge references (skills/crc-ols-demo/SKILL.md)
+- crc-ols-demo SKILL.md: Lightspeed root-cause + dashboard demo (S1-S13, T1-T11) (skills/crc-ols-demo/SKILL.md)
+
+## 2026-12-07 15:13
+- crc-ols-demo demo.sh: rehearse ACT knob captured before detect() overwrites ACT (skills/crc-ols-demo/scripts/demo.sh)
+
+## 2026-12-07 15:12
+- crc-ols-demo talk-track: correct alert-firing time (~3m40s after trigger) (skills/crc-ols-demo/references/talk-track.md)
+
+## 2026-12-07 15:11
+- crc-ols-demo demo.sh: status labels restarts/last termination, none when no termination (skills/crc-ols-demo/scripts/demo.sh)
+- crc-ols-demo talk-track: measured timings, tool list, create_goals_graph approval, sparse chart (skills/crc-ols-demo/references/talk-track.md)
+
+## 2026-12-07 15:09
+- crc-ols-demo demo.sh: code-hash template annotation so cache.py changes roll the pod (skills/crc-ols-demo/scripts/demo.sh)
+- crc-ols-demo cache.py: drop duplicated 'cache' prefix in the entries log line (skills/crc-ols-demo/scripts/app/cache.py)
+
+## 2026-12-07 14:58
+- crc-ols-demo: talk-track cards (start, prep, ready, triggered, incident/Act 1, act2, saved, fixing, resolved) (skills/crc-ols-demo/references/talk-track.md)
+
+## 2026-12-07 14:57
+- crc-ols-demo: drop unused COO_NS (skills/crc-ols-demo/scripts/demo.sh)
+- crc-ols-demo: demo.sh stages prep/trigger/act2/dashboard-check/fix/rehearse/status/reset/teardown/walk/continue (skills/crc-ols-demo/scripts/demo.sh)
+
+## 2026-12-07 14:55
+- crc-ols-demo: cache grows ~4 MiB/s (OOM in ~30 s) (skills/crc-ols-demo/scripts/app/cache.py)
+
+## 2026-12-07 14:54
+- crc-ols-demo: cache workload (CACHE_MAX_ENTRIES=0 → unbounded growth → OOMKilled) (skills/crc-ols-demo/scripts/app/cache.py)
+
+## 2026-12-07 14:52
+- coo-ocp5-observability: GooseCrashLooping fixed in crc-coo-config 2.2.6 (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-07 14:51
+- crc-coo-config: incident-simulate row notes the restarts+ready crash rule (skills/crc-coo-config/SKILL.md)
+- crc-coo-config: GooseCrashLooping = restarts>=2 and ready==0 (KSM 2m scrape on OCP 5 misses waiting_reason) (skills/crc-coo-config/scripts/setup.sh)
+
+## 2026-12-07 14:48
+- coo-ocp5-observability: crash-loop alerting on OCP 5 (KSM 2m scrape, waiting_reason not captured; restarts+ready works) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-07 14:47
+- coo-ocp5-observability: Phase 12 done (crc-incident-demo G12 results) (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 14:46
+- crc-incident-demo: Supporting Files format + References section (skills/crc-incident-demo/SKILL.md)
+- crc-incident-demo: SKILL.md v1.0.0 (spec S1-S11, rules, routing, states, measured, tests T1-T11) (skills/crc-incident-demo/SKILL.md)
+
+## 2026-12-07 14:45
+- crc-incident-demo: talk-track measured timings (skills/crc-incident-demo/references/talk-track.md)
+
+## 2026-12-07 14:43
+- crc-incident-demo: talk-track timings and evidence from the CRC rehearsal (2m43s to incident, SYN-only flows, same group on rerun) (skills/crc-incident-demo/references/talk-track.md)
+- crc-incident-demo: trigger shows the backend ERROR (--previous) and a frontend 502 line; measured resolve time; reset refusal names runs only when present (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 14:33
+- crc-incident-demo: crash alert = restarts>=2 and ready==0 (KSM scraped every 2m on OCP 5; waiting_reason missed); trigger waits on restarts/ready (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 14:24
+- crc-incident-demo: talk-track cards (start, prep, ready, triggered, incident, fixing, resolved) (skills/crc-incident-demo/references/talk-track.md)
+
+## 2026-12-07 14:23
+- crc-incident-demo: shellcheck SC2015 fix (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 14:22
+- crc-incident-demo: teardown refusal names what it deletes (skills/crc-incident-demo/scripts/demo.sh)
+- crc-incident-demo: demo.sh stages prep/trigger/fix/status/evidence/reset/teardown/walk/continue with --dry-run, CONFIRM gates, CRITICAL=yes (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 14:17
+- crc-incident-demo: evidence.py (Loki backend ERROR / frontend 502 lines, korrel8r neighbours of the frontend pod) (skills/crc-incident-demo/scripts/evidence.py)
+- crc-incident-demo: frontend app (1 call/s, 502 on backend failure, /metrics counter) (skills/crc-incident-demo/scripts/app/frontend.py)
+
+## 2026-12-07 14:16
+- crc-incident-demo: backend app (DATABASE_URL validation, crash on bad config) (skills/crc-incident-demo/scripts/app/backend.py)
+
+## 2026-12-07 14:10
+- Record Phase 11 result (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 14:09
+- Toolsets are operator-managed; netobserv tools appear once a FlowCollector exists (measured) (knowledge/coo-ocp5-observability/ai/olsconfig-mcp-fields.md)
+- netflow store row: LokiStack loki in netobserv, verified (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- Index network-observability.md (knowledge/coo-ocp5-observability/coo/index.md)
+
+## 2026-12-07 14:08
+- Add NOO 2.0 integration reference: korrel8r netflow, incident detection, Lightspeed netobserv toolset (measured) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 14:07
+- Remove Python bytecode artifact from test run (skills/crc-coo-ai/scripts/__pycache__)
+
+## 2026-12-07 13:55
+- Join Phase 10 row into the decision table (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- Record Phase 10 result (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 13:54
+- flowcollector dry run: show full server-side rejection reason on one line (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 13:53
+- Rewrite SKILL.md for v2.0.0: spec S1-S8, rules, workflow steps, measured notes, tests T1-T9, error handling, troubleshooting (skills/crc-noo-config/SKILL.md)
+
+## 2026-12-07 13:49
+- install: print installed CSV name after wait (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 13:48
+- Header: FEATURES default (skills/crc-noo-config/scripts/setup.sh)
+- Default FEATURES = all GA features in v2.0.1 (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 13:47
+- Remove py_compile artifact (skills/crc-noo-config/scripts/__pycache__)
+
+## 2026-12-07 13:46
+- Add noo_verify.py: Loki flow count (tenant network) + korrel8r netflow neighbours check (skills/crc-noo-config/scripts/noo_verify.py)
+
+## 2026-12-07 13:45
+- Rewrite for OCP 5 / NOO 2.0.1: staged script (precheck, install, loki, flowcollector, all, verify, status, teardown) with --dry-run; LokiStack 'loki' (openshift-network) on MCG for korrel8r netflow; operator in openshift-netobserv-operator (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 13:14
+- Measured: deleted-namespace logs not queryable through the gateway (knowledge/coo-ocp5-observability/backends/loki-and-clf.md)
+- Chosen setup: LOG_NAMESPACES includes demo namespaces (revised D2) (knowledge/coo-ocp5-observability/backends/loki-and-clf.md)
+
+## 2026-12-07 13:13
+- Record D-D6, D-R1 done, Phase 9 result and deleted-namespace finding (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
+## 2026-12-07 13:12
+- Troubleshooting rows and supporting files stage list (skills/crc-logging-config/SKILL.md)
+- Error handling: loggen-remove CONFIRM, invalid LOG_NAMESPACES (skills/crc-logging-config/SKILL.md)
+- Tests T10 loggen-remove, T11 marker in demo namespace (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-07 13:11
+- T5: namespace list and validation (skills/crc-logging-config/SKILL.md)
+- Note: deleted-namespace logs not queryable via gateway (measured) (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-07 13:10
+- Step 5: all --dry-run after loggen-remove (skills/crc-logging-config/SKILL.md)
+- Env overrides: LOG_NAMESPACES format and demo list (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-07 13:09
+- Stage table: loggen on demand, loggen-remove (skills/crc-logging-config/SKILL.md)
+- Rules 6-7: LOG_NAMESPACES re-apply caveat, loggen-remove approval (skills/crc-logging-config/SKILL.md)
+- Spec S10: loggen-remove (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-07 13:08
+- Spec S5/S6: LOG_NAMESPACES format and on-demand loggen (skills/crc-logging-config/SKILL.md)
+
+## 2026-12-07 13:00
+- Dispatch loggen-remove stage (skills/crc-logging-config/scripts/setup.sh)
+- Add stage_loggen_remove (dry-run, CONFIRM=yes, waits for pods gone) (skills/crc-logging-config/scripts/setup.sh)
+- precheck skips MCG/disk checks for loggen-remove (skills/crc-logging-config/scripts/setup.sh)
+
+## 2026-12-07 12:59
+- Normalize and validate LOG_NAMESPACES; parse loggen-remove (skills/crc-logging-config/scripts/setup.sh)
+- trace_init version 1.1.0 (skills/crc-logging-config/scripts/setup.sh)
+
+## 2026-12-07 12:58
+- Add loggen-remove stage; accept comma or space LOG_NAMESPACES with validation; document that 'all' re-applies the forwarder namespaces (skills/crc-logging-config/scripts/setup.sh)
+
+## 2026-12-07 12:54
+- Update enhancement-plan frontmatter tags and timestamp (knowledge/coo-ocp5-observability/enhancement-plan.md)
+- Add NOO + demo skills extension: decisions, phases 8-14, gates G9-G14, Phase 8 findings (knowledge/coo-ocp5-observability/enhancement-plan.md)
+
 ## 2026-12-07 12:41
 - README: 69 skills, bpmn-lint in Diagramming, BPMN Flow Semantics bundle (README.md)
 

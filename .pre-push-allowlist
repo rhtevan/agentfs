@@ -80,3 +80,19 @@
   example.com / example.org / example.net addresses in test files are
   allowed — any other email is still a finding. Accepted by the user
   2026-12-03.
+- Runtime credential *variables* and Kubernetes Secret *names* in the
+  crc-* observability skills (crc-incident-demo, crc-ols-demo,
+  crc-noo-config, crc-logging-config, crc-coo-config scripts):
+  `-H "Authorization: Bearer $TOKEN"` (filled at runtime from
+  `oc whoami -t`), `S3_SECRET="loki-s3"` (a Secret name),
+  `--from-literal=access_key_secret="$sk"` (copied at runtime from the
+  OBC-generated Secret) and the bare YAML key `secret:` in LokiStack /
+  datasource manifests. No credential value is stored. A literal token
+  or key value is still a finding. Accepted by the user 2026-12-07.
+- `https://localhost:<port>` URLs in crc-* demo and verify scripts
+  (demo.sh, evidence.py, noo_verify.py). They are local `oc port-forward`
+  endpoints (Loki gateway, korrel8r, OLS app server), reachable only on
+  the workstation. Accepted by the user 2026-12-07.
+- `orders@db.incident-demo.svc` in crc-incident-demo: the user@host part
+  of the demo's fake `postgres://` DATABASE_URL (a cluster-internal
+  Service name), not an email address. Accepted by the user 2026-12-07.

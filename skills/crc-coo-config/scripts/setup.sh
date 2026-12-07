@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2015  # 'probe && plan "=…" || plan "+…"' is safe: plan() always returns 0
 # setup.sh — Cluster Observability Operator (COO) on CRC: operator install,
 # UIPlugins (Monitoring, TroubleshootingPanel, Logging, DistributedTracing),
 # status and teardown.
@@ -45,6 +46,8 @@
 # Verified: CRC 2.65.0 / OCP 5.0.0, COO v1.5.5 (AllNamespaces install mode only).
 
 set -euo pipefail
+
+# shellcheck source=/dev/null  # optional trace library, may be absent
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
 trace_init "crc-coo-config" "2.2.5" 2>/dev/null || true
@@ -98,7 +101,11 @@ p_field()  { oc get uiplugin "$1" -o jsonpath="$2" 2>/dev/null || true; }
 
 detect_lokistack() {
   if [[ -n "${LOKISTACK:-}" ]]; then echo "$LOKISTACK"; return; fi
-  oc get lokistacks.loki.grafana.com -A -o jsonpath='{range .items[0]}{.metadata.namespace}/{.metadata.name}{end}' 2>/dev/null || true
+  # Prefer openshift-logging. Never pick NOO's netobserv LokiStack: it holds
+  # flows (tenant network), not logs, and sorts first once NOO is installed.
+  local all
+  all=$(oc get lokistacks.loki.grafana.com -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
+  grep -m1 '^openshift-logging/' <<<"$all" || { grep -v '^netobserv/' <<<"$all" | head -1; } || true
 }
 detect_tempo() {
   local t
@@ -436,12 +443,14 @@ spec:
   - name: $INCIDENT_RULE
     rules:
     - alert: GooseCrashLooping
-      expr: max by (namespace, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{namespace="$INCIDENT_NS",reason="CrashLoopBackOff"}[5m])) >= 1
+      # restarts + never ready: kube-state-metrics is scraped every 2 min on OCP 5 and the pod alternates
+      # terminated/Error and waiting/CrashLoopBackOff, so waiting_reason series are not captured
+      expr: (max by (namespace, pod, container) (kube_pod_container_status_restarts_total{namespace="$INCIDENT_NS",container="app",pod=~"$INCIDENT_APP-.*"}) >= 2) and on (namespace, pod, container) (max by (namespace, pod, container) (kube_pod_container_status_ready{namespace="$INCIDENT_NS",container="app",pod=~"$INCIDENT_APP-.*"}) == 0)
       for: 2m
       labels: {severity: warning}
       annotations:
         summary: Pod is crash looping (simulated incident)
-        description: Pod {{ \$labels.pod }} container {{ \$labels.container }} in $INCIDENT_NS is in CrashLoopBackOff.
+        description: Pod {{ \$labels.pod }} container {{ \$labels.container }} in $INCIDENT_NS restarted {{ \$value }}+ times and never became ready (CrashLoopBackOff).
     - alert: GooseDeploymentUnavailable
       expr: max by (namespace, deployment) (kube_deployment_status_replicas_unavailable{namespace="$INCIDENT_NS",deployment="$INCIDENT_APP"}) > 0
       for: 2m
