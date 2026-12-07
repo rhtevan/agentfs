@@ -1,3 +1,12 @@
+---
+type: Convention
+title: Principles Test Catalogue (F26)
+description: Original 19-test draft for evaluating SOUL.md principles in agentfs-eval, plus the §7 Principle Factory outcome (6 effective goals, SOUL 7.15.0, labels, findings)
+parent: agentfs-engineering-evolution
+tags: [agentfs, soul, principles, evaluation, test-catalogue, f26]
+timestamp: 2026-11-25T20:14:00-05:00
+---
+
 # Principles Test Catalogue (F26)
 
 **Status:** built 2026-11-24; superseded as a method by the goal-driven Principle Factory (`skills/agentfs-eval/scripts/principles/FACTORY.md`). Outcome: section 7. Sections 1–6 are the original draft, kept for history.

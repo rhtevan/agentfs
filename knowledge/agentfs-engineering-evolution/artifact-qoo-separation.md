@@ -1,6 +1,8 @@
 ---
 type: Pattern
 title: Artifact QOO Separation
+description: "Sub-artifact directory pattern for skills that produce independently-consumed artifacts (e.g., agentfs-setup → AGENTS.md)"
+timestamp: 2026-10-27
 parent: agentfs-engineering-evolution
 created: 2026-10-27
 updated: 2026-10-27

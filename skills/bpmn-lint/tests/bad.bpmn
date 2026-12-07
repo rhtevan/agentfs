@@ -1,0 +1,7 @@
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="p">
+<startEvent id="s"/><task id="t1" name="Review"/><task id="t2" name="Fix"/><intermediateThrowEvent id="st" name="Reviewed"/><endEvent id="e1"/><endEvent id="e2"/>
+<sequenceFlow id="f1" sourceRef="s" targetRef="t1"/>
+<sequenceFlow id="f2" sourceRef="t1" targetRef="t2"><conditionExpression>bad</conditionExpression></sequenceFlow>
+<sequenceFlow id="f3" sourceRef="t1" targetRef="st"/><sequenceFlow id="f4" sourceRef="t2" targetRef="st"/>
+<sequenceFlow id="f5" sourceRef="st" targetRef="e1"/><sequenceFlow id="f6" sourceRef="st" targetRef="e2"/>
+</process></definitions>

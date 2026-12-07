@@ -2,6 +2,117 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-07 12:41
+- README: 69 skills, bpmn-lint in Diagramming, BPMN Flow Semantics bundle (README.md)
+
+## 2026-12-07 12:35
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/sdm-integration-for-agentfs.md)
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/operational-pattern-classification.md)
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/mcacs-principles-for-agentfs.md)
+
+## 2026-12-07 12:34
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/mcacs-measurement-framework.md)
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/benchmark-results.md)
+- Refresh AgenticRun diagram (explicit merge before Analyze) (knowledge/bpmn-flow-semantics/assets/agenticrun.bpmn.png)
+
+## 2026-12-07 12:29
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/tokenomics-alignment.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/skill-qoo-qualification-plan.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/quality-schema-v2-plan.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/operable-skill-architecture.md)
+
+## 2026-12-07 12:28
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/operable-runtime-cecx.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/observable-skill-design.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/implementation-plan.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/evaluation-methodology.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/dry-run-and-compliance-plan.md)
+
+## 2026-12-07 12:27
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/benchmark-test-suite.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/artifact-qoo-separation.md)
+- Point gate check to bpmn-lint skill (knowledge/bpmn-flow-semantics/task-one-in-one-out.md)
+
+## 2026-12-07 12:26
+- **Creation**: New USER skill `bpmn-lint` v1.0.0 — lints .bpmn and .drawio for task 1-in/1-out and event merge/split rules; 7/7 fixture tests pass; QOO SDM_UNAVAILABLE (skills/bpmn-lint/SKILL.md)
+- skill-gen: QOO scores (quality + observable) (skills/bpmn-lint/scores.yaml)
+
+## 2026-12-07 12:25
+- bpmn-lint: initial skill (lint .bpmn and .drawio for task 1:1, event merge/split rules) (skills/bpmn-lint/SKILL.md)
+
+## 2026-12-07 12:24
+- bpmn-lint: fixture test runner (skills/bpmn-lint/scripts/test.sh)
+- bpmn-lint: traced wrapper (skills/bpmn-lint/scripts/lint.sh)
+- bpmn-lint: test fixture bad.drawio (skills/bpmn-lint/tests/bad.drawio)
+- bpmn-lint: test fixture good.drawio (skills/bpmn-lint/tests/good.drawio)
+
+## 2026-12-07 12:23
+- bpmn-lint: test fixture bad.bpmn (skills/bpmn-lint/tests/bad.bpmn)
+- bpmn-lint: test fixture good.bpmn (skills/bpmn-lint/tests/good.bpmn)
+- bpmn-lint: test fixture tests (skills/bpmn-lint/tests)
+
+## 2026-12-07 12:22
+- bpmn-lint: linter for .bpmn and .drawio (skills/bpmn-lint/scripts/bpmn_lint.py)
+
+## 2026-12-07 12:21
+- Embed oi-kit diagram (knowledge/bpmn-flow-semantics/event-as-state.md)
+- Embed AgenticRun diagram (knowledge/bpmn-flow-semantics/event-as-state.md)
+- Embed AgenticRun diagram (knowledge/bpmn-flow-semantics/event-as-state.md)
+- Add assets directory for diagrams (knowledge/bpmn-flow-semantics/assets)
+- Embed oi-kit diagram (knowledge/bpmn-flow-semantics/event-as-state.md)
+
+## 2026-12-07 12:20
+- Add AgenticRun BPMN diagram asset (knowledge/bpmn-flow-semantics/assets/agenticrun.bpmn.png)
+- Add oi-kit BPMN diagram asset (knowledge/bpmn-flow-semantics/assets/oikit.bpmn.png)
+
+## 2026-12-07 12:16
+- Add missing OKF frontmatter (knowledge/agentfs-engineering-evolution/principles-test-catalogue.md)
+- Reword resume wording (knowledge/bpmn-flow-semantics/event-as-state.md)
+- Add missing OKF frontmatter (knowledge/goose-desktop-operations/plugin-registration-teardown.md)
+
+## 2026-12-07 12:15
+- Add missing OKF frontmatter (knowledge/goose-desktop-operations/reasoning-effort.md)
+- Add missing OKF frontmatter (knowledge/agentfs-engineering-evolution/principles-test-catalogue.md)
+- Add missing OKF frontmatter (knowledge/goose-desktop-operations/plugin-registration-teardown.md)
+
+## 2026-12-07 12:10
+- Reword resume wording (knowledge/bpmn-flow-semantics/event-as-state.md)
+- **Creation**: Generated knowledge bundle `knowledge/bpmn-flow-semantics/` with 12 concept(s).
+- **Update**: Updated `knowledge/index.md`.
+- Write bpmn-flow-semantics sub-bundle index (knowledge/bpmn-flow-semantics/index.md)
+
+## 2026-12-07 12:09
+- Add BPMN common misconceptions lesson (knowledge/bpmn-flow-semantics/common-misconceptions.md)
+- Correct AgenticRun manifestation (knowledge/bpmn-flow-semantics/event-as-state.md)
+
+## 2026-12-07 12:08
+- Add event-as-state BPMN modelling pattern (knowledge/bpmn-flow-semantics/event-as-state.md)
+- Add BPMN notation cheat sheet (knowledge/bpmn-flow-semantics/notation-cheatsheet.md)
+
+## 2026-12-07 12:07
+- Add BPMN event-based gateway reference (knowledge/bpmn-flow-semantics/event-based-gateway.md)
+- Add BPMN boundary events reference (knowledge/bpmn-flow-semantics/boundary-events.md)
+
+## 2026-12-07 12:06
+- Add BPMN task 1-in/1-out convention (knowledge/bpmn-flow-semantics/task-one-in-one-out.md)
+
+## 2026-12-07 12:05
+- Add BPMN condition placement convention (knowledge/bpmn-flow-semantics/condition-placement.md)
+- Cite spec WCP table rows (knowledge/bpmn-flow-semantics/gateway-pairing-pitfalls.md)
+- Add BPMN gateway pairing pitfalls concept (knowledge/bpmn-flow-semantics/gateway-pairing-pitfalls.md)
+
+## 2026-12-07 12:04
+- Add BPMN gateway join blocking concept (knowledge/bpmn-flow-semantics/gateway-join-blocking.md)
+- Add BPMN gateway fork fan-out concept (knowledge/bpmn-flow-semantics/gateway-fork-fanout.md)
+
+## 2026-12-07 12:03
+- Add BPMN gateway direction concept (knowledge/bpmn-flow-semantics/gateway-direction.md)
+- Add BPMN gateway direction concept (knowledge/bpmn-flow-semantics/gateway-direction.md)
+- Add BPMN gateway direction concept (knowledge/bpmn-flow-semantics/gateway-direction.md)
+
+## 2026-12-07 12:02
+- Add BPMN token and data semantics concept (knowledge/bpmn-flow-semantics/token-semantics.md)
+
 ## 2026-12-05 00:09
 - README: add COO Observability on OCP 5 bundle (readme-audit D3) (README.md)
 

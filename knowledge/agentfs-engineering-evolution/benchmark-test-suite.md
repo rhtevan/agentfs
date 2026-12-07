@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: Benchmark Test Suite
+description: "8 test cases (T1–T8), 3 model tiers, safety levels, SDM-automated scoring"
+timestamp: 2026-10-27
 parent: agentfs-engineering-evolution
 created: 2026-10-22
 updated: 2026-10-27

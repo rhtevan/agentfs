@@ -1,3 +1,11 @@
+---
+type: Troubleshooting
+title: "Plugin Registration Survives Directory Removal (Gotcha)"
+description: "goose records project plugins in global config.yaml plugins:; deleting the plugin directory leaves the entry enabled; hook-test teardown must remove both"
+tags: [goose, plugins, config-yaml, teardown, hooks, gotcha]
+timestamp: 2026-11-24T11:48:00-05:00
+---
+
 # Plugin Registration Survives Directory Removal (Gotcha)
 
 **Observed:** goose 1.60.x, 2026-11-20 (found 2026-11-24).

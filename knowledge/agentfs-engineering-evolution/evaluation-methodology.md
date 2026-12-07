@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: AgentFS Evaluation Methodology
+description: "Canonical. Artifact model (ordinary vs base skill), evaluation matrix (Quality / Observable / Operable build+runtime), records & invariants, static + compliance-runtime evaluation, improvement loop, pitfalls, doc map"
+timestamp: 2026-11-24
 parent: agentfs-engineering-evolution
 created: 2026-11-24
 updated: 2026-11-24

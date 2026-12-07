@@ -1,5 +1,12 @@
 # Directory Update Log
 
+## 2026-12-07 12:16
+- Add missing OKF frontmatter (knowledge/goose-desktop-operations/plugin-registration-teardown.md)
+
+## 2026-12-07 12:15
+- Add missing OKF frontmatter (knowledge/goose-desktop-operations/reasoning-effort.md)
+- Add missing OKF frontmatter (knowledge/goose-desktop-operations/plugin-registration-teardown.md)
+
 ## 2026-11-24 11:48
 - New gotcha: project plugin registration persists in config.yaml after directory removal; test teardown (knowledge/goose-desktop-operations/plugin-registration-teardown.md)
 

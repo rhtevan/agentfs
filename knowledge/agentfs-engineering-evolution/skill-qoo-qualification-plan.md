@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: "Skill QOO Qualification Plan — Full Portfolio"
+description: "Full portfolio plan: 4-tier model classification (T1-T4), tier-aware qualification targets, 8-phase execution (A-H), 59 skills classified"
+timestamp: 2026-11-04
 parent: agentfs-engineering-evolution
 created: 2026-11-04
 updated: 2026-11-04

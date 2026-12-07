@@ -1,9 +1,10 @@
 # Skills Index
 
-> 68 skills | Sorted by reverse chronological order (newest first).
+> 69 skills | Sorted by reverse chronological order (newest first).
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [bpmn-lint](./bpmn-lint/SKILL.md) | bpmn, drawio, lint, diagram, gateway, convention | lint bpmn, lint bpmn drawio | 2026-12-07 12:26 |
 | [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts | crc post setup, configure crc monitoring, crc tune | 2026-12-05 00:01 |
 | [crc-coo-config](./crc-coo-config/SKILL.md) | openshift, crc, observability, operator, perses, uiplugin, korrel8r, incident-detection | install coo, configure coo, cluster observability | 2026-12-05 00:00 |
 | [crc-coo-ai](./crc-coo-ai/SKILL.md) | openshift, crc, coo, lightspeed, mcp, korrel8r, incident-detection, cluster-health-analyzer | configure coo ai, coo lightspeed mcp, incident mcp, korrel8r mcp, coo ai status | 2026-12-04 23:59 |

@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: Operable Runtime — CECX Scoring
+description: "Four measurable traits (Correctness, Efficiency, Comprehension, Complexity) for runtime Operable scoring, modeled after QSCZ deployment fitting"
+timestamp: 2026-10-29
 parent: agentfs-engineering-evolution
 created: 2026-10-19
 updated: 2026-10-29

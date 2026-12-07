@@ -2,6 +2,38 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-07 12:35
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/sdm-integration-for-agentfs.md)
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/operational-pattern-classification.md)
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/mcacs-principles-for-agentfs.md)
+
+## 2026-12-07 12:34
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/mcacs-measurement-framework.md)
+- Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/benchmark-results.md)
+
+## 2026-12-07 12:29
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/tokenomics-alignment.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/skill-qoo-qualification-plan.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/quality-schema-v2-plan.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/operable-skill-architecture.md)
+
+## 2026-12-07 12:28
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/operable-runtime-cecx.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/observable-skill-design.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/implementation-plan.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/evaluation-methodology.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/dry-run-and-compliance-plan.md)
+
+## 2026-12-07 12:27
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/benchmark-test-suite.md)
+- Normalize frontmatter: add description + timestamp (knowledge/agentfs-engineering-evolution/artifact-qoo-separation.md)
+
+## 2026-12-07 12:16
+- Add missing OKF frontmatter (knowledge/agentfs-engineering-evolution/principles-test-catalogue.md)
+
+## 2026-12-07 12:15
+- Add missing OKF frontmatter (knowledge/agentfs-engineering-evolution/principles-test-catalogue.md)
+
 ## 2026-11-25 20:14
 - Outcome: G14-direct IRRELEVANT (batch 5); tooling false positives fixed in 2.13.1 (knowledge/agentfs-engineering-evolution/principles-test-catalogue.md)
 

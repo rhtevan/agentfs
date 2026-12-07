@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: "Quality Schema v2.0 — Implementation Plan"
+description: "Replace broken concern_count + accidental_complexity heuristics with step_clarity + prose_executability semantic dimensions"
+timestamp: 2026-10-31
 parent: agentfs-engineering-evolution
 created: 2026-10-31
 updated: 2026-10-31

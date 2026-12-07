@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: Dry-Run Pattern Adoption & AgentFS Compliance Profile
+description: "R7 dry-run gate design, compliance-profile schema, and the F1–F26 findings tracker (harness drift, effort root cause, QOO retirement, eval modes)"
+timestamp: 2026-11-16
 parent: agentfs-engineering-evolution
 created: 2026-11-09
 updated: 2026-11-16

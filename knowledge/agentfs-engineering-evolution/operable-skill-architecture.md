@@ -1,6 +1,8 @@
 ---
 type: Pattern
 title: Operable Skill Architecture
+description: "Four-layer skill anatomy (bones/muscle/controller/harness) and Author→Operate→Evolve lifecycle"
+timestamp: 2026-10-19
 parent: agentfs-engineering-evolution
 created: 2026-10-19
 tags: [operable-skill, architecture, lifecycle, evolution, harness, CNL]

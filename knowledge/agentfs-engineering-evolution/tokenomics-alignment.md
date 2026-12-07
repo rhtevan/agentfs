@@ -1,6 +1,8 @@
 ---
 type: Reference
 title: Tokenomics Alignment — QOO and AI Model Tiering Economics
+description: "AI tokenomics convergence with QOO — multi-tier model routing, showback/ROI metrics, token cost tracking"
+timestamp: 2026-10-26
 parent: agentfs-engineering-evolution
 created: 2026-10-26
 tags: [tokenomics, ROI, model-tiering, FinOps, cost-optimization, QOO]

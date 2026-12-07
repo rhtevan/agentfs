@@ -1,3 +1,11 @@
+---
+type: Troubleshooting
+title: "Reasoning Effort: Native vs Custom Providers (Gotcha)"
+description: "Custom OpenAI-engine providers drop GOOSE_THINKING_EFFORT so the model runs at server default; native providers honour it; effort changes rule adherence"
+tags: [goose, thinking-effort, reasoning, custom-provider, vertex-ai, gotcha]
+timestamp: 2026-11-23T23:28:00-05:00
+---
+
 # Reasoning Effort: Native vs Custom Providers (Gotcha)
 
 **Observed:** goose 1.60.2, 2026-11-23. Model claude-sonnet-5-5 on Vertex AI.

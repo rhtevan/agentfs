@@ -1,6 +1,8 @@
 ---
 type: Pattern
 title: Observable Skill Design
+description: "Agent-agnostic audit trail, two-phase observation, three schema types, score persistence, SDM integration"
+timestamp: 2026-10-23
 parent: agentfs-engineering-evolution
 created: 2026-10-22
 updated: 2026-10-23

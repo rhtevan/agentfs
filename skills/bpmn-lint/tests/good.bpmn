@@ -1,0 +1,6 @@
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="p">
+<startEvent id="s"/><task id="t1"/><exclusiveGateway id="g"/><task id="t2"/><endEvent id="e1"/><endEvent id="e2"/>
+<sequenceFlow id="f1" sourceRef="s" targetRef="t1"/><sequenceFlow id="f2" sourceRef="t1" targetRef="g"/>
+<sequenceFlow id="f3" sourceRef="g" targetRef="t2"><conditionExpression>x</conditionExpression></sequenceFlow>
+<sequenceFlow id="f4" sourceRef="g" targetRef="e1"/><sequenceFlow id="f5" sourceRef="t2" targetRef="e2"/>
+</process></definitions>

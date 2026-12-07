@@ -1,6 +1,8 @@
 ---
 type: Convention
 title: Implementation Plan
+description: "Phased plan: Phase 0 (SDM foundation), Phase 1 (skill-gen), Phase 2 (first conversion), Phase 3 (benchmarking), Phase 4 (maturity)"
+timestamp: 2026-10-23
 parent: agentfs-engineering-evolution
 created: 2026-10-22
 updated: 2026-10-23

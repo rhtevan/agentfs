@@ -1,0 +1,22 @@
+skill: bpmn-lint
+version: 1.0.0
+qoo-qualified: false
+model_tier: T3
+qualification_rule: build+observable
+
+quality:
+  band: SDM_UNAVAILABLE
+  evaluated: 2026-12-07T12:27:00-05:00
+
+observable:
+  band: SDM_UNAVAILABLE
+  evaluated: 2026-12-07T12:27:00-05:00
+
+history:
+  - date: 2026-12-07T12:27:00-05:00
+    type: quality+observable
+    quality_score: null
+    quality_band: SDM_UNAVAILABLE
+    observable_score: null
+    observable_band: SDM_UNAVAILABLE
+    note: "Initial QOO scoring by skill-gen — SDM endpoint unreachable; re-run hey score skill bpmn-lint"
