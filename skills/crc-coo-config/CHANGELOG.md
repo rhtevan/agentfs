@@ -3,6 +3,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-07 16:12 | v2.2.8 — crc-coo-config setup.sh: console path Observe → Alerting → Incidents; crc-coo-config SKILL.md: console path Observe → Alerting → Incidents (Incidents tab) |
 | 2026-12-07 15:23 | v2.2.7 — crc-coo-config setup.sh: document shellcheck SC2015 (plan() returns 0) and SC1091 (optional trace-lib); crc-coo-config setup.sh: detect_lokistack prefers openshift-logging, never the NOO netobserv LokiStack; crc-coo-config SKILL.md: troubleshooting row for the LokiStack auto-detect fix |
 | 2026-12-07 14:51 | v2.2.6 — crc-coo-config: GooseCrashLooping = restarts>=2 and ready==0 (KSM 2m scrape on OCP 5 misses waiting_reason); crc-coo-config: incident-simulate row notes the restarts+ready crash rule |
 | 2026-12-05 00:00 | v2.2.5 — setup: unused loop counter → _ (shellcheck SC2034); setup: trace_init version matches skill (2.2.5) |

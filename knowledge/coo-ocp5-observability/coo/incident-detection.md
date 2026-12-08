@@ -3,7 +3,7 @@ type: Reference
 title: Incident Detection vs Troubleshooting Panel vs Lightspeed
 description: How cluster-health-analyzer (Incident Detection), korrel8r (Troubleshooting Panel) and OpenShift Lightspeed relate, what each deploys, what metrics and MCP endpoints they expose, and how they differ.
 tags: [coo, incident-detection, cluster-health-analyzer, korrel8r, troubleshooting-panel, lightspeed, mcp]
-timestamp: 2026-12-04T23:25:00-05:00
+timestamp: 2026-12-08T01:45:00-05:00
 ---
 
 # Incident Detection vs Troubleshooting Panel vs Lightspeed
@@ -13,9 +13,11 @@ depends on another.
 
 | Component | Enabled by | Deploys | Purpose |
 |-----------|-----------|---------|---------|
-| Incident Detection | Monitoring UIPlugin `clusterHealthAnalyzer.enabled` | `health-analyzer` Deployment (arg `serve`) | Groups firing alerts into incidents by component; UI at Observe → Incidents |
+| Incident Detection | Monitoring UIPlugin `clusterHealthAnalyzer.enabled` | `health-analyzer` Deployment (arg `serve`) | Groups firing alerts into incidents by component; UI at Observe → Alerting → Incidents |
 | Troubleshooting Panel | TroubleshootingPanel UIPlugin | `korrel8r` service | Follows links between signals (alert → pod → logs → metrics → traces) |
 | Lightspeed | OpenShift Lightspeed operator | OLS app server + openshift-mcp-server | Natural-language chat that calls tools; can render charts and call MCP servers |
+
+Console location: **Observe → Alerting → Incidents tab** (URL `/monitoring/incidents`). The monitoring plugin registers it as a `console.tab` with `contextId: admin-alerts-nav` (the Alerting page, next to Alerts / Silences / Alerting rules), not as an Observe menu entry (plugin-manifest.json, COO v1.5.5, 2026-12-07).
 
 ## cluster-health-analyzer (openshift/cluster-health-analyzer)
 
@@ -172,3 +174,16 @@ Other measured facts:
   AgenticRun).
 - A rerun ~3 min after a resolve joined the **same** incident group
   (same `group_id`).
+
+## App and network alerts in one incident (measured 2026-12-08, `crc-incident-demo` v1.1)
+
+- Three warning alerts from one user namespace were grouped into **one**
+  incident (one `group_id`, layer/component `Others`): the KSM crash-loop
+  alert, the app 5xx alert (UWM metric), and a NetObserv network health
+  alert (`netobserv: "true"`, evaluated by Thanos Ruler on
+  `netobserv_workload_*` metrics).
+- The extra label and annotation did not change the mapping, so a network
+  alert is not split into a separate network component.
+- The network alert fired first (~1m40s). The incident with all 3 mapped
+  came at 3m34s; the KSM alert (scraped every 2 min) is the slowest
+  input.

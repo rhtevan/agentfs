@@ -4,7 +4,7 @@ description: >
   install coo, configure coo, cluster observability
 user-invocable: true
 metadata:
-  version: "2.2.7"
+  version: "2.2.8"
   model-tier: T3
   tags: [openshift, crc, observability, operator, perses, uiplugin, korrel8r, incident-detection]
 ---
@@ -111,7 +111,7 @@ Re-run `plugins` after installing Loki or Tempo to add their plugins.
 - [ ] `setup.sh all --dry-run` prints `DRY_RUN_RESULT=CONVERGED`
 - [ ] Pods Running in `openshift-cluster-observability-operator`: `observability-operator`, `obo-prometheus-operator` (+2 webhook), `perses-operator`, `perses-0`, `monitoring`, `health-analyzer`, `troubleshooting-panel`, `korrel8r`
 - [ ] `oc get consoleplugin` lists `monitoring-console-plugin` and `troubleshooting-panel-console-plugin`
-- [ ] Web console shows **Observe → Incidents** (timeline data after ~5 min)
+- [ ] Web console shows **Observe → Alerting → Incidents** (timeline data after ~5 min)
 - [ ] Perses dashboards open at `/monitoring/v2/dashboards`
 - [ ] The Troubleshooting panel opens from the console masthead / alert details
 
@@ -197,7 +197,7 @@ Re-run `plugins` after installing Loki or Tempo to add their plugins.
 | `plugins --dry-run` wants to change UIPlugin `logging` to `netobserv/loki` (before v2.2.7) | Auto-detect took the first LokiStack; NOO's flow store sorts first | v2.2.7 prefers `openshift-logging` and skips `netobserv`; or set `LOKISTACK=openshift-logging/logging-loki` |
 | `datasource` query fails with `x509` | Perses cached the old service CA | The stage restarts `perses` once; re-run `datasource` |
 | `incident-simulate`: `Alerts did not fire within …` | User Workload Monitoring is off | `ENABLE_UWM=true bash ~/.agents/skills/crc-post-setup-config/scripts/setup.sh --part 1` |
-| **Observe → Incidents** is empty | Correlation starts ~5 min after enablement and covers only alerts that fire later | Wait, or run `incident-simulate` |
+| **Observe → Alerting → Incidents** is empty | Correlation starts ~5 min after enablement and covers only alerts that fire later | Wait, or run `incident-simulate` |
 | health-analyzer WARN `kubevirts.kubevirt.io` forbidden every 30 s | CNV is not installed | Harmless; RBAC is operator-managed |
 | An LLM blames `kube-rbac-proxy-main` for the simulated incident | Rules from before v2.2.3 kept kube-state-metrics scrape labels | Run `incident-clear`, then `incident-simulate` again |
 

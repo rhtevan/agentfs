@@ -7,14 +7,17 @@
 #   Act 1: the presenter asks Lightspeed for the root cause (get_incidents →
 #          korrel8r → logs) in the console chat.
 #   Act 2: the presenter asks for a chart (show_timeseries) and clicks
-#          "Add to dashboard"; dashboard-check finds the new PersesDashboard.
+#          "Add to dashboard"; dashboard-check finds the saved dashboard via
+#          the Perses API (console saves are not PersesDashboard CRs). prep
+#          creates Perses project ols-demo + an empty starter dashboard: the
+#          button appears only once a dashboard exists.
 #   fix sets a bound again; the alert resolves.
 # rehearse runs both prompts through the OLS API (costs Opus tokens; tool
 # approvals are denied, never approved). OLS providers/models are never touched.
 set -uo pipefail
 # shellcheck source=/dev/null
 source "$HOME/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-ols-demo" "1.0.0" 2>/dev/null || true
+trace_init "crc-ols-demo" "1.1.0" 2>/dev/null || true
 
 export CTX="${CTX:-crc-admin}"
 oc_(){ oc --context "$CTX" "$@"; }
@@ -36,6 +39,9 @@ TRIGGER_TIMEOUT="${TRIGGER_TIMEOUT:-180}"
 INCIDENT_TIMEOUT="${INCIDENT_TIMEOUT:-600}"
 RESOLVE_TIMEOUT="${RESOLVE_TIMEOUT:-600}"
 OPORT="${OPORT:-19465}"
+PPORT="${PPORT:-19466}"                # local port for svc/perses (Perses API)
+PERSES_NS=openshift-cluster-observability-operator
+STARTER=ols-demo-starter               # empty Perses dashboard in project ols-demo (enables "Add to dashboard")
 RUNS="${RUNS:-1}"
 REHEARSE_ACT="${ACT:-all}"   # rehearse knob ACT=1|2, captured before detect() reuses ACT for the act mark
 ACT1_Q="Investigate the current incident in the ols-demo namespace: find the incident, correlate the related objects and logs, and tell me the likely root cause."
@@ -46,17 +52,19 @@ usage(){
   cat <<'EOF'
 usage: demo.sh <stage> [--dry-run]
   prep             check prerequisites (COO plugins, UWM, CLF includes ols-demo, OLS MCP servers),
-                   deploy the healthy cache + alert rule, run crc-logging-config loggen + verify
+                   deploy the healthy cache + alert rule, Perses project ols-demo + empty starter
+                   dashboard, run crc-logging-config loggen + verify
   trigger          CACHE_MAX_ENTRIES=0 → cache OOMKilled repeatedly (CRITICAL=yes: alert critical → AgenticRun)
   act2             mark Act 1 done (annotation only) → the card switches to the dashboard act
-  dashboard-check  read-only: PersesDashboards created since the trigger (after "Add to dashboard")
+  dashboard-check  read-only: Perses dashboards (API) with panels saved since the trigger
   fix              CACHE_MAX_ENTRIES back to 32 (and warning severity); waits for a steady pod
   rehearse         read-only on the cluster: Act 1 + Act 2 prompts via the OLS API (RUNS=n; costs
                    Opus tokens; tool approvals are denied). ACT=1|2 runs one act only
   status           read-only: state, pod, alert, incident map, dashboards, AgenticRuns
-  reset            back to "ready" (namespace kept; demo dashboards deleted); CONFIRM=yes applies
-  teardown         delete namespace ols-demo, demo dashboards (+ goose-loggen unless incident-demo
-                   is prepared); CONFIRM=yes applies
+  reset            back to "ready" (namespace kept; saved dashboards in Perses project ols-demo deleted,
+                   starter emptied); CONFIRM=yes applies
+  teardown         delete namespace ols-demo, Perses project ols-demo (+ goose-loggen unless
+                   incident-demo is prepared); CONFIRM=yes applies
   walk             presenter guide: start card + the card for the current state (read-only)
   continue         run the one safe next step for the current state, then print the next card
 EOF
@@ -67,6 +75,10 @@ STAGE="${1:-}"; [[ -n "$STAGE" ]] || usage; shift
 DRY=""
 for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; *) usage ;; esac; done
 PENDING=0; ERR=0
+PBODY=$(mktemp); PFS=()
+# shellcheck disable=SC2329  # invoked by the EXIT trap
+cleanup(){ local p; for p in "${PFS[@]}"; do kill "$p" 2>/dev/null || true; done; rm -f "$PBODY"; }
+trap cleanup EXIT
 
 fail(){ echo "❌ $*"; trace_step 99 "fail" 1 "$*" 2>/dev/null || true; trace_end 2>/dev/null || true; exit 1; }
 finish(){ trace_end 2>/dev/null || true; exit "${1:-0}"; }
@@ -206,16 +218,74 @@ cache_pod_state(){ oc_ -n "$NS" get pod -l app=cache -o jsonpath='{.items[0].sta
 since_iso(){  # since_iso <iso> — "newer than" filter for jq
   date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "9999"
 }
-demo_dashboards(){  # demo_dashboards [since-iso] -> "ns/name" lines: PersesDashboards that mention ols-demo
-  local since="${1:-}"; [[ -n "$since" ]] || since=$(oc_ get ns "$NS" -o jsonpath='{.metadata.creationTimestamp}' 2>/dev/null)
-  [[ -n "$since" ]] || return 0
-  oc_ get persesdashboard -A -o json 2>/dev/null | jq -r --arg s "$(since_iso "$since")" \
-    '.items[] | select(.metadata.creationTimestamp >= $s) | select(tostring | test("ols-demo")) | "\(.metadata.namespace)/\(.metadata.name)"'
+# Perses API (port-forward svc/perses). Console and Lightspeed "Add to dashboard"
+# saves live only in the Perses database, not as PersesDashboard CRs; Perses
+# projects outlive their namespace. Call perses_up in the parent shell (not
+# inside $(...)) so the forward is tracked and killed on exit.
+perses(){  # perses <METHOD> <path> [json] -> prints the HTTP code (000: no connection); body in $PBODY
+  local d=(); [[ -n "${3:-}" ]] && d=(--data "$3")
+  curl -sk --max-time 15 -o "$PBODY" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' "${d[@]}" "https://localhost:$PPORT$2" 2>/dev/null || true
 }
-new_dashboards(){  # PersesDashboards created since the trigger (any content)
-  [[ -n "${TRIG_AT:-}" ]] || return 0
-  oc_ get persesdashboard -A -o json 2>/dev/null | jq -r --arg s "$(since_iso "$TRIG_AT")" \
-    '.items[] | select(.metadata.creationTimestamp >= $s) | "\(.metadata.namespace)/\(.metadata.name)"'
+perses_up(){  # reuse a forward on $PPORT or start one; returns 1 when the API is unreachable
+  [[ -n "$TOKEN" ]] || TOKEN=$(oc_ whoami -t 2>/dev/null) || return 1
+  [[ "$(perses GET /api/v1/projects)" == 200 ]] && return 0
+  # plain oc, not oc_: a backgrounded function makes $! the subshell, and killing it orphans oc
+  oc --context "$CTX" -n "$PERSES_NS" port-forward svc/perses "$PPORT:8080" >/dev/null 2>&1 & PFS+=("$!")
+  for _ in $(seq 1 20); do sleep 0.5; [[ "$(perses GET /api/v1/projects)" == 200 ]] && return 0; done
+  return 1
+}
+dash_json(){ [[ "$(perses GET /api/v1/dashboards)" == 200 ]] && cat "$PBODY"; }
+# shellcheck disable=SC2016  # jq program, not shell
+DASH_JQ='def panels: (.spec.panels // {} | length);
+  def mine: .metadata.project == $ns or (.spec.panels // {} | tostring | test($ns));
+  def ts: ((.metadata.updatedAt // .metadata.createdAt // "")[0:19] + "Z");'
+saved_dashboards(){  # saved_dashboards <since-iso> -> "project/name" of demo dashboards with panels, updated since
+  dash_json | jq -r --arg ns "$NS" --arg s "$(since_iso "$1")" "$DASH_JQ"'
+    .[] | select(mine and panels > 0 and ts >= $s) | "\(.metadata.project)/\(.metadata.name)"'
+}
+project_dashboards(){  # "name panels" lines for every dashboard in Perses project ols-demo
+  dash_json | jq -r --arg ns "$NS" "$DASH_JQ"'.[] | select(.metadata.project == $ns) | "\(.metadata.name) \(panels)"'
+}
+foreign_dashboards(){  # "project/name" of dashboards in OTHER projects whose panels mention ols-demo (never deleted)
+  dash_json | jq -r --arg ns "$NS" "$DASH_JQ"'.[] | select(.metadata.project != $ns and mine) | "\(.metadata.project)/\(.metadata.name)"'
+}
+project_exists(){ [[ "$(perses GET "/api/v1/projects/$NS")" == 200 ]]; }
+starter_json(){
+  jq -cn --arg ns "$NS" --arg n "$STARTER" \
+    '{kind:"Dashboard",metadata:{name:$n,project:$ns},spec:{display:{name:"OLS demo"},duration:"30m",panels:{},layouts:[]}}'
+}
+starter_plan(){  # plan lines for the Perses starter; sets STARTER_TODO (project and/or dashboard)
+  local code; STARTER_TODO=""
+  perses_up || { plan "! cannot reach the Perses API (svc/perses in $PERSES_NS)"; return; }
+  code=$(perses GET "/api/v1/projects/$NS")
+  case "$code" in
+    200) ;;
+    404) STARTER_TODO=project ;;
+    *) plan "! Perses API GET project $NS gave HTTP $code"; return ;;
+  esac
+  if [[ -z "$STARTER_TODO" ]]; then code=$(perses GET "/api/v1/projects/$NS/dashboards/$STARTER"); else code=404; fi
+  case "$code" in
+    200) plan "= Perses project $NS with dashboard $STARTER (the \"Add to dashboard\" button needs a dashboard)" ;;
+    404) STARTER_TODO+=" dashboard"
+         [[ "$STARTER_TODO" == *project* ]] && plan "+ Perses project $NS"
+         plan "+ Perses dashboard $NS/$STARTER (empty; the \"Add to dashboard\" button appears only once a dashboard exists)" ;;
+    *) plan "! Perses API GET dashboard $NS/$STARTER gave HTTP $code" ;;
+  esac
+}
+starter_apply(){  # creates what starter_plan found missing
+  local code
+  if [[ "$STARTER_TODO" == *project* ]]; then
+    code=$(perses POST /api/v1/projects "$(jq -cn --arg ns "$NS" '{kind:"Project",metadata:{name:$ns},spec:{display:{name:$ns}}}')")
+    [[ "$code" =~ ^2 ]] || { echo "  ❌ Perses project $NS: HTTP $code $(head -c 200 "$PBODY")"; return 1; }
+    echo "  ✅ Perses project $NS created"
+  fi
+  if [[ "$STARTER_TODO" == *dashboard* ]]; then
+    code=$(perses POST "/api/v1/projects/$NS/dashboards" "$(starter_json)")
+    [[ "$code" =~ ^2 ]] || { echo "  ❌ Perses dashboard $NS/$STARTER: HTTP $code $(head -c 200 "$PBODY")"; return 1; }
+    echo "  ✅ Perses dashboard $NS/$STARTER created (empty)"
+  fi
+  return 0
 }
 console(){ oc_ whoami --show-console 2>/dev/null; }
 
@@ -241,7 +311,8 @@ detect(){  # sets STATE WHY MAX FIXED_AT TRIG_AT ACT SEV ALERTS_NOW MAPPED_NOW D
   MAPPED_NOW=$(mapped_now) || fail "cannot query thanos-querier for cluster_health_components_map — state unknown"
   if [[ "$MAX" == 0 ]]; then
     if [[ "$ACT" == 2 ]]; then
-      DASH=$(new_dashboards | tr '\n' ' ' | sed 's/ $//')
+      perses_up || fail "cannot reach the Perses API (svc/perses in $PERSES_NS) — cannot tell act2 from saved"
+      DASH=$(saved_dashboards "$TRIG_AT" | tr '\n' ' ' | sed 's/ $//')
       if [[ -n "$DASH" ]]; then STATE=saved; WHY="Act 2: dashboard saved since the trigger"
       else STATE=act2; WHY="Act 2: waiting for Add to dashboard"; fi
     elif [[ "$ALERTS_NOW" == *"$A_OOM=firing"* && "$MAPPED_NOW" == *"$A_OOM("* ]]; then
@@ -302,6 +373,7 @@ stage_prep(){
   local out sig
   if [[ -n "$DRY" ]]; then
     echo "== demo app (namespace $NS)"; app_diff
+    echo "== Perses starter"; starter_plan
     echo "== logging pipeline check: crc-logging-config loggen --dry-run"
     out=$(log_skill loggen --dry-run 2>&1); sig=$(signal_of "$out")
     grep -E '^\s+[=+~!-] ' <<<"$out" | sed 's/^ */  /'
@@ -312,6 +384,9 @@ stage_prep(){
   echo "== demo app (namespace $NS)"
   app_yaml | oc_ apply -f - | sed 's/^/  /' || fail "applying the demo manifests failed"
   trace_step 2 "app_applied" 0 "" 2>/dev/null || true
+  echo "== Perses starter"
+  starter_plan; (( ERR )) && fail "Perses API check failed — starter not created"
+  starter_apply || fail "creating the Perses starter failed"
   echo "== logging pipeline check (crc-logging-config, LOG_NAMESPACES=$(clf_ns))"
   out=$(log_skill loggen --dry-run 2>&1); sig=$(signal_of "$out")
   case "$sig" in
@@ -396,16 +471,19 @@ stage_fix(){
 stage_dashboard_check(){
   detect
   [[ "$STATE" == prep ]] && fail "not prepared ($WHY)"
+  perses_up || fail "cannot reach the Perses API (svc/perses in $PERSES_NS)"
   local list d
-  list=$(new_dashboards)
-  echo "== PersesDashboards created since the trigger (${TRIG_AT:-no trigger yet})"
+  list=$(saved_dashboards "${TRIG_AT:-9999}")
+  echo "== Perses dashboards with panels saved since the trigger (${TRIG_AT:-no trigger yet}; project $NS or queries mentioning $NS)"
   if [[ -z "$list" ]]; then
-    echo "  none yet — in the Lightspeed chart click \"Add to dashboard\", then continue again"
+    echo "  none yet — in the Lightspeed chart click \"Add to dashboard\" (pick $STARTER or a new dashboard), then continue again"
+    echo "  ℹ️  no button? the console shows it only once a dashboard exists — run status (Perses project line), reset recreates $STARTER"
     echo "DASHBOARD_RESULT=NONE"; return 0
   fi
   for d in $list; do
-    oc_ -n "${d%/*}" get persesdashboard "${d#*/}" -o json | jq -r --arg d "$d" \
-      '"  ✅ \($d) — display \"\(.spec.display.name // "-")\", panels \(.spec.panels // {} | length), queries: \([.. | .query? // empty | strings] | unique | join(" | ") | .[0:200])"'
+    [[ "$(perses GET "/api/v1/projects/${d%/*}/dashboards/${d#*/}")" == 200 ]] || { echo "  ⚠️  $d: read failed"; continue; }
+    jq -r --arg d "$d" \
+      '"  ✅ \($d) — display \"\(.spec.display.name // "-")\", panels \(.spec.panels // {} | length), updated \(.metadata.updatedAt // "-" | .[0:19])Z, queries: \([.. | .query? // empty | strings] | unique | join(" | ") | .[0:200])"' "$PBODY"
   done
   echo "  🖥️  $(console)/monitoring/v2/dashboards"
   echo "DASHBOARD_RESULT=FOUND"
@@ -415,9 +493,8 @@ stage_rehearse(){
   case "$STATE" in incident|act2|saved) ;; *) fail "rehearse needs the incident (state incident/act2/saved; now: $STATE) — trigger first" ;; esac
   [[ -f "$OLSTEST" ]] || fail "olstest.py not found at $OLSTEST (crc-coo-ai)"
   local pf rc=0 r
-  oc_ -n "$OLS_NS" port-forward svc/lightspeed-app-server "$OPORT:8443" >/dev/null 2>&1 & pf=$!
-  # shellcheck disable=SC2064
-  trap "kill $pf 2>/dev/null || true" EXIT
+  oc --context "$CTX" -n "$OLS_NS" port-forward svc/lightspeed-app-server "$OPORT:8443" >/dev/null 2>&1 & pf=$!
+  PFS+=("$pf")   # killed by cleanup on exit
   for _ in $(seq 1 20); do curl -sk -o /dev/null "https://localhost:$OPORT/readiness" && break; sleep 0.5; done
   echo "== rehearse via the OLS API (default model $(oc_ get olsconfig cluster -o jsonpath='{.spec.ols.defaultModel}'); costs tokens; approvals denied)"
   export OLS_URL="https://localhost:$OPORT" OLS_TOKEN; OLS_TOKEN="$(oc_ whoami -t)"; export OLS_INSECURE=1
@@ -444,7 +521,11 @@ stage_status(){
   echo "  $A_OOM severity: ${SEV:-?} · act: ${ACT:-1}"
   echo "  alerts: ${ALERTS_NOW:-none}"
   echo "  incident map: ${MAPPED_NOW:-none}"
-  echo "  dashboards mentioning $NS: $(demo_dashboards | tr '\n' ' ' | grep . || echo none)"
+  if perses_up; then
+    if project_exists; then echo "  Perses project $NS (name panels): $(project_dashboards | paste -sd, - | sed 's/,/, /g' | grep . || echo "no dashboards — reset recreates $STARTER")"
+    else echo "  Perses project $NS: absent — \"Add to dashboard\" may not show; reset or prep creates $STARTER"; fi
+    echo "  dashboards in other projects mentioning $NS (kept): $(foreign_dashboards | tr '\n' ' ' | grep . || echo none)"
+  else echo "  Perses API: unreachable (svc/perses in $PERSES_NS)"; fi
   echo "  AgenticRuns from this demo: $(demo_runs | grep . || echo none)"
   echo "  goose-loggen: $(oc_ -n goose get deploy goose-loggen -o jsonpath='{.status.readyReplicas}/{.spec.replicas}' 2>/dev/null || echo 'not deployed')"
   [[ -n "$TRIG_AT" ]] && echo "  triggered at: $TRIG_AT ($(age_of "$TRIG_AT") ago)"
@@ -462,27 +543,59 @@ wait_resolved(){
   done
   return 1
 }
-delete_dashboards(){ local d; for d in "$@"; do oc_ -n "${d%/*}" delete persesdashboard "${d#*/}" | sed 's/^/  /'; done; }
+perses_reset_plan(){  # plan lines; sets P_DEL (dashboards to delete in project ols-demo) and STARTER_TODO
+  local n c f; P_DEL=""; STARTER_TODO=""
+  perses_up || { plan "! cannot reach the Perses API (svc/perses in $PERSES_NS)"; return; }
+  if project_exists; then
+    while read -r n c; do
+      [[ -z "$n" ]] && continue
+      if [[ "$n" == "$STARTER" ]]; then
+        [[ "$c" -gt 0 ]] && { STARTER_TODO=refill; plan "~ Perses dashboard $NS/$STARTER emptied (panels $c → 0)"; }
+      else P_DEL+="$n "; plan "- Perses dashboard $NS/$n (panels $c; saved during the demo)"; fi
+    done < <(project_dashboards)
+    [[ -z "$STARTER_TODO" ]] && [[ "$(perses GET "/api/v1/projects/$NS/dashboards/$STARTER")" == 404 ]] && starter_plan
+  else starter_plan; fi
+  f=$(foreign_dashboards | tr '\n' ' ' | sed 's/ $//')
+  [[ -n "$f" ]] && plan "= kept: dashboards in other Perses projects mentioning $NS: $f (delete in the console if wanted)"
+  P_DEL="${P_DEL% }"
+}
+perses_reset_apply(){
+  local n code
+  for n in $P_DEL; do
+    code=$(perses DELETE "/api/v1/projects/$NS/dashboards/$n")
+    if [[ "$code" =~ ^2 ]]; then echo "  ✅ Perses dashboard $NS/$n deleted"; else echo "  ⚠️  Perses dashboard $NS/$n: HTTP $code"; fi
+  done
+  if [[ "$STARTER_TODO" == refill ]]; then
+    code=$(perses DELETE "/api/v1/projects/$NS/dashboards/$STARTER")
+    [[ "$code" =~ ^2 ]] || { echo "  ⚠️  emptying $NS/$STARTER: HTTP $code"; return 1; }
+    STARTER_TODO=dashboard
+  fi
+  [[ -n "$STARTER_TODO" ]] && { starter_apply || return 1; }
+  return 0
+}
 stage_reset(){
   detect
   [[ "$STATE" == prep ]] && { echo "  = not prepared ($WHY) — nothing to reset"; [[ -n "$DRY" ]] && dry_result; finish 0; }
-  local runs dash; runs=$(demo_runs); dash=$(demo_dashboards | tr '\n' ' ' | sed 's/ $//')
-  echo "== reset → ready (namespace $NS, app, rule and goose-loggen stay)"
+  local runs; runs=$(demo_runs)
+  echo "== reset → ready (namespace $NS, app, rule, goose-loggen and the empty Perses starter stay)"
   app_diff
   [[ -n "$FIXED_AT$TRIG_AT$ACT" ]] && plan "~ clear the trigger/act/fix marks on cache-config"
   [[ -n "$ALERTS_NOW" ]] && plan "… wait up to ${RESOLVE_TIMEOUT}s for the active alert to resolve: $ALERTS_NOW"
-  [[ -n "$dash" ]] && plan "- PersesDashboard(s) mentioning $NS created since prep: $dash"
+  perses_reset_plan
   [[ -n "$runs" ]] && plan "- AgenticRun(s) in $OLS_NS (CRITICAL=yes): $runs"
   [[ -n "$DRY" ]] && dry_result
+  (( ERR )) && fail "a check above failed (!) — nothing changed"
   (( PENDING )) || { echo "  ✅ already ready"; finish 0; }
-  local what="restores the healthy app"; [[ -n "$dash" ]] && what+=", deletes dashboard(s) $dash"; [[ -n "$runs" ]] && what+=", deletes AgenticRun(s) $runs"
+  local what="restores the healthy app"
+  [[ -n "$P_DEL" ]] && what+=", deletes Perses dashboard(s) $P_DEL in project $NS"
+  [[ "$STARTER_TODO" == refill ]] && what+=", empties $STARTER"
+  [[ -n "$runs" ]] && what+=", deletes AgenticRun(s) $runs"
   [[ "${CONFIRM:-}" == yes ]] || { echo; echo "❌ reset $what. Re-run with CONFIRM=yes after user approval."; finish 1; }
   app_yaml | oc_ apply -f - >/dev/null || fail "restoring the healthy manifests failed"
   oc_ -n "$NS" annotate cm cache-config demo.agentfs/fixed-at- demo.agentfs/triggered-at- demo.agentfs/act- >/dev/null 2>&1 || true
   oc_ -n "$NS" rollout status deploy/cache --timeout=180s | tail -1 | sed 's/^/  /'
   wait_resolved "$RESOLVE_TIMEOUT" || echo "  ⚠️  alert still active after ${RESOLVE_TIMEOUT}s — walk shows 'fixing' until it resolves"
-  # shellcheck disable=SC2086
-  [[ -n "$dash" ]] && delete_dashboards $dash
+  perses_reset_apply || fail "Perses cleanup failed — run reset --dry-run to see what is left"
   runs=$(demo_runs)
   # shellcheck disable=SC2086
   [[ -n "$runs" ]] && oc_ -n "$OLS_NS" delete agenticrun $runs | sed 's/^/  /'
@@ -490,14 +603,20 @@ stage_reset(){
   echo "  ✅ reset done"
 }
 stage_teardown(){
-  local runs dash loggen=keep out sig
-  runs=$(demo_runs); dash=$(demo_dashboards | tr '\n' ' ' | sed 's/ $//')
+  local runs loggen=keep out sig pdel="" f
+  runs=$(demo_runs)
   echo "== teardown"
   if oc_ get ns "$NS" >/dev/null 2>&1; then
     plan "- namespace $NS (cache, alert rule; its logs become unqueryable — Loki authorises per existing namespace)"
     [[ "$(rule_sev)" == critical || -n "$runs" ]] && plan "… first restore warning severity and wait for the alert to resolve (else the adapter re-creates the run)"
   else plan "= namespace $NS absent"; fi
-  [[ -n "$dash" ]] && plan "- PersesDashboard(s) mentioning $NS: $dash"
+  if perses_up; then
+    if project_exists; then
+      pdel=yes; plan "- Perses project $NS with its dashboards: $(project_dashboards | awk '{printf "%s%s(panels %s)", (NR>1?", ":""), $1, $2}' | grep . || echo none) (Perses projects outlive the namespace)"
+    else plan "= Perses project $NS absent"; fi
+    f=$(foreign_dashboards | tr '\n' ' ' | sed 's/ $//')
+    [[ -n "$f" ]] && plan "= kept: dashboards in other Perses projects mentioning $NS: $f (delete in the console if wanted)"
+  else plan "! cannot reach the Perses API (svc/perses in $PERSES_NS)"; fi
   [[ -n "$runs" ]] && plan "- AgenticRun(s) in $OLS_NS: $runs"
   if oc_ get ns "$OTHER_DEMO_NS" >/dev/null 2>&1; then
     plan "= goose-loggen kept (namespace $OTHER_DEMO_NS exists — crc-incident-demo still prepared)"
@@ -511,9 +630,10 @@ stage_teardown(){
   fi
   plan "= kept: OLS config and providers, MCP servers, COO plugins, logging stack, CLF list (owned by their skills)"
   [[ -n "$DRY" ]] && dry_result
+  (( ERR )) && fail "a check above failed (!) — nothing changed"
   (( PENDING )) || { echo "  ✅ nothing to tear down"; finish 0; }
   local what="namespace $NS"
-  [[ -n "$dash" ]] && what+=", dashboard(s) $dash"
+  [[ -n "$pdel" ]] && what+=", Perses project $NS (all its dashboards)"
   [[ -n "$runs" ]] && what+=", AgenticRun(s) $runs"
   [[ "$loggen" == remove ]] && what+=", Deployment goose-loggen"
   [[ "${CONFIRM:-}" == yes ]] || { echo; echo "❌ teardown deletes $what. Re-run with CONFIRM=yes after user approval."; finish 1; }
@@ -524,9 +644,11 @@ stage_teardown(){
   fi
   # shellcheck disable=SC2086
   [[ -n "$runs" ]] && oc_ -n "$OLS_NS" delete agenticrun $runs | sed 's/^/  /'
-  # shellcheck disable=SC2086
-  [[ -n "$dash" ]] && delete_dashboards $dash
   oc_ delete ns "$NS" --ignore-not-found --wait=true --timeout=180s | sed 's/^/  /' || fail "namespace $NS not deleted within 180s"
+  if [[ -n "$pdel" ]]; then   # after the namespace: the perses-operator would recreate a project for a live namespace with CR dashboards
+    out=$(perses DELETE "/api/v1/projects/$NS")
+    if [[ "$out" =~ ^2 ]]; then echo "  ✅ Perses project $NS deleted (HTTP $out)"; else fail "deleting Perses project $NS gave HTTP $out"; fi
+  fi
   if [[ "$loggen" == remove ]]; then
     CONFIRM=yes LOG_NAMESPACES="$(clf_ns)" bash "$LOG_SKILL" loggen-remove || fail "loggen-remove failed"
   fi
@@ -579,7 +701,7 @@ cont(){
     case "$act" in
       prep|trigger|fix|act2) self "$act" --dry-run; finish $? ;;
       wait-incident) echo "  read-only: wait up to ${INCIDENT_TIMEOUT}s until $A_OOM fires and the health analyzer groups it — changes nothing" ;;
-      dashboard-check) echo "  read-only: list PersesDashboards created since the trigger — changes nothing" ;;
+      dashboard-check) echo "  read-only: list Perses dashboards (API) with panels saved since the trigger — changes nothing" ;;
       wait-resolved) echo "  read-only: wait up to ${RESOLVE_TIMEOUT}s until $A_OOM resolves — changes nothing" ;;
     esac
     echo; echo "DRY_RUN_RESULT=PENDING"; finish 0

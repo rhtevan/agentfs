@@ -3,7 +3,7 @@ type: Reference
 title: COO UIPlugin Types and Fields
 description: The four supported UIPlugin types in COO 1.5.x (Monitoring, Logging, DistributedTracing, TroubleshootingPanel), required names, config fields, and the deprecated Dashboards type.
 tags: [coo, uiplugin, perses, monitoring-plugin, logging, tracing, troubleshooting-panel]
-timestamp: 2026-12-04T21:10:00-05:00
+timestamp: 2026-12-07T16:15:00-05:00
 ---
 
 # COO UIPlugin Types and Fields
@@ -14,7 +14,7 @@ timestamp: 2026-12-04T21:10:00-05:00
 
 | Type | Required name | Config fields | What it adds |
 |------|---------------|---------------|--------------|
-| `Monitoring` | `monitoring` | `perses.enabled`, `clusterHealthAnalyzer.enabled`, `acm.{enabled,alertmanager,thanosQuerier}`, `incidents.enabled` (deprecated → clusterHealthAnalyzer) | Perses dashboards (`/monitoring/v2/dashboards`), Observe → Incidents, ACM alerting; always appends the `mcp-overview` feature (observability landing page, PR #1186) |
+| `Monitoring` | `monitoring` | `perses.enabled`, `clusterHealthAnalyzer.enabled`, `acm.{enabled,alertmanager,thanosQuerier}`, `incidents.enabled` (deprecated → clusterHealthAnalyzer) | Perses dashboards (`/monitoring/v2/dashboards`), Observe → Alerting → Incidents, ACM alerting; always appends the `mcp-overview` feature (observability landing page, PR #1186) |
 | `Logging` | `logging` | `lokiStack.{name,namespace}` (required), `logsLimit`, `timeout`, `schema` (`viaq`/`otel`/`select`), `showTimezoneSelector` | Observe → Logs, pod Aggregated Logs tab; needs a LokiStack |
 | `DistributedTracing` | `distributed-tracing` | `timeout` | Observe → Traces; needs a Tempo instance |
 | `TroubleshootingPanel` | `troubleshooting-panel` | `timeout`, `enableAgentNavigation` (Dev Preview) | Deploys **korrel8r**, the correlation side panel, and optionally the `agent-navigation` feature |

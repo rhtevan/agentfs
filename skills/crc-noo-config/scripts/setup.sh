@@ -15,7 +15,8 @@
 #                  LokiStack 'loki' (size LOKI_SIZE, tenants openshift-network).
 #   flowcollector  FlowCollector 'cluster' (LokiStack mode, eBPF FEATURES,
 #                  privileged agent, sampling SAMPLING, NetworkPolicy that also
-#                  admits the COO and Lightspeed namespaces).
+#                  admits the COO and Lightspeed namespaces, optional Loki
+#                  flow filter FLOW_NAMESPACES on FLOW_TARGETS).
 #   all            install loki flowcollector.
 #   verify         FlowCollector Ready, flows in Loki (tenant 'network'),
 #                  korrel8r returns netflow neighbours for a pod, memory gate,
@@ -31,8 +32,19 @@
 #   NOO_CHANNEL=stable   OP_NS=openshift-netobserv-operator   LOKI_SIZE=1x.demo
 #   RETENTION_DAYS=2     SAMPLING=50     CONSUMER_REPLICAS=1    MIN_FREE_GB=80
 #   FEATURES=PacketDrop,DNSTracking,FlowRTT,PacketTranslation,UDNMapping,IPSec,TLSTracking
-#   MAX_MEM_PCT=75       VERIFY_NS=openshift-console (pod used for korrel8r)
-#   CONFIRM=yes          required by teardown
+#   MAX_MEM_PCT=75       CONFIRM=yes (required by teardown)
+#   VERIFY_NS            pod namespace for the korrel8r check (default: the
+#                        FLOW_NAMESPACES entry with the most stored flows and a
+#                        running pod, else openshift-console)
+#   FLOW_NAMESPACES      flow filter (processor.filters): unset = keep the
+#                        current filter · all = no filter · ns1,ns2 = keep only
+#                        flows to/from these namespaces.
+#   FLOW_TARGETS         outputs the filter applies to: Loki (stored flows:
+#                        Network Traffic table, korrel8r) · Metrics (netobserv_*
+#                        metrics: Network Health, Overview/Topology, NetObserv
+#                        alerts) · Loki,Metrics. Unset = keep the current
+#                        targets, else Loki. One filter entry per target.
+#                        status/verify always report the live filter.
 #
 # Exit codes: 0 success · 1 error · 2 usage
 #
@@ -44,7 +56,7 @@ set -euo pipefail
 # shellcheck source=/dev/null  # optional trace library, may be absent
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-noo-config" "2.0.0" 2>/dev/null || true
+trace_init "crc-noo-config" "2.2.0" 2>/dev/null || true
 
 OP_NS="${OP_NS:-openshift-netobserv-operator}"
 NS="netobserv"                      # fixed: korrel8r netflow URL names it
@@ -69,11 +81,13 @@ MIN_FREE_GB="${MIN_FREE_GB:-80}"
 CSV_TIMEOUT="${CSV_TIMEOUT:-600}"
 COO_NS="openshift-cluster-observability-operator"
 OLS_NS="openshift-lightspeed"
-VERIFY_NS="${VERIFY_NS:-openshift-console}"
+VERIFY_NS="${VERIFY_NS:-}"          # empty → resolved in stage_verify
+FLOW_NAMESPACES="${FLOW_NAMESPACES:-}"
+FLOW_TARGETS="${FLOW_TARGETS:-}"
 MANAGED_LABEL="app.kubernetes.io/managed-by=crc-noo-config"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-usage() { sed -n '2,40p' "$0"; }
+usage() { sed -n '2,52p' "$0"; }
 STAGE=""; DRY=false
 for a in "$@"; do
   case "$a" in
@@ -87,6 +101,17 @@ done
 [[ -n "$STAGE" ]] || { usage >&2; exit 2; }
 [[ "$SAMPLING" =~ ^[0-9]+$ && "$CONSUMER_REPLICAS" =~ ^[1-9][0-9]*$ && "$MAX_MEM_PCT" =~ ^[0-9]+$ ]] \
   || { echo "SAMPLING, CONSUMER_REPLICAS and MAX_MEM_PCT must be integers" >&2; exit 2; }
+if [[ -n "$FLOW_NAMESPACES" && "$FLOW_NAMESPACES" != all ]]; then
+  IFS=',' read -ra _fl <<<"$FLOW_NAMESPACES"
+  for _n in "${_fl[@]}"; do
+    [[ "$_n" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || { echo "FLOW_NAMESPACES: '$_n' is not a namespace name (use 'all' or ns1,ns2)" >&2; exit 2; }
+  done
+fi
+case "$FLOW_TARGETS" in
+  ""|Loki|Metrics|Loki,Metrics) ;;
+  Metrics,Loki) FLOW_TARGETS="Loki,Metrics" ;;
+  *) echo "FLOW_TARGETS: '$FLOW_TARGETS' — use Loki, Metrics or Loki,Metrics" >&2; exit 2 ;;
+esac
 
 die()  { echo "   ❌ $*"; trace_end 2>/dev/null || true; exit 1; }
 PENDING=0
@@ -305,6 +330,66 @@ EOF
 }
 
 # ── Stage: flowcollector ──────────────────────────────────────────────
+# Flow filter: one FLP query keeping flows whose source OR destination
+# namespace is listed (filtering.md: =, or, case-insensitive), repeated once per
+# output target (Loki, Metrics) so future Exporters stay unfiltered.
+flow_query() { local IFS=','; local n q=""; for n in $1; do q+="${q:+ or }SrcK8S_Namespace=\"$n\" or DstK8S_Namespace=\"$n\""; done; echo "$q"; }
+filters_yaml() {
+  if [[ "$FLOW_NS_EFF" == all ]]; then echo "    filters: []"; return; fi
+  local q t; q=$(flow_query "$FLOW_NS_EFF")
+  echo "    filters:"
+  for t in ${FLOW_TGT_EFF//,/ }; do printf '    - outputTarget: %s\n      query: %s\n' "$t" "'$q'"; done
+}
+# Live filter as "all", "custom" (not written by this skill) or "ns1,ns2@targets"
+# (targets: Loki, Metrics, Loki,Metrics, or AllOutputs for an outputTarget '' entry).
+fc_flow_state() {
+  local j; j=$(oc get flowcollector "$FC" -o json 2>/dev/null) || { echo all; return; }
+  python3 -c '
+import json,re,sys
+try: f=(json.load(sys.stdin).get("spec",{}).get("processor",{}) or {}).get("filters") or []
+except ValueError: print("all"); sys.exit()
+if not f: print("all"); sys.exit()
+qs={(x.get("query") or "").strip() for x in f}
+q=qs.pop() if len(qs)==1 else ""
+ns=list(dict.fromkeys(re.findall(r"SrcK8S_Namespace=\"([^\"]+)\"",q)))
+want=" or ".join(f"SrcK8S_Namespace=\"{n}\" or DstK8S_Namespace=\"{n}\"" for n in ns)
+tg=[x.get("outputTarget") or "" for x in f]
+ok=(ns and q==want and len(set(tg))==len(tg) and set(tg)<={"","Loki","Metrics"}
+    and ("" not in tg or len(tg)==1) and not any(x.get("sampling") for x in f))
+if not ok: print("custom"); sys.exit()
+t="AllOutputs" if tg==[""] else ",".join(x for x in ("Loki","Metrics") if x in tg)
+print(",".join(ns)+"@"+t)' <<<"$j"
+}
+flow_state() { [[ "$FLOW_NS_EFF" == all || "$FLOW_NS_EFF" == custom ]] && echo "$FLOW_NS_EFF" || echo "$FLOW_NS_EFF@$FLOW_TGT_EFF"; }
+flow_desc() {
+  case "$FLOW_NS_EFF" in
+    all) echo "all namespaces (no processor.filters)" ;;
+    custom) echo "custom processor.filters (not written by this skill)" ;;
+    *) echo "$FLOW_NS_EFF on $FLOW_TGT_EFF$([[ "$FLOW_TGT_EFF" == Loki ]] && echo '; netobserv_* metrics cluster-wide')" ;;
+  esac
+}
+flow_metrics() { [[ "$FLOW_NS_EFF" != all && "$FLOW_NS_EFF" != custom && ( "$FLOW_TGT_EFF" == *Metrics* || "$FLOW_TGT_EFF" == AllOutputs ) ]]; }
+flow_loki()    { [[ "$FLOW_NS_EFF" != all && "$FLOW_NS_EFF" != custom && ( "$FLOW_TGT_EFF" == *Loki* || "$FLOW_TGT_EFF" == AllOutputs ) ]]; }
+# Sets FLOW_NS_EFF/FLOW_TGT_EFF. status/verify: always the live filter.
+# flowcollector/all: env overrides; unset keeps the live namespaces/targets (default targets Loki).
+resolve_flow() {
+  local live live_ns live_tgt=""
+  live=$(fc_flow_state); live_ns="${live%%@*}"; [[ "$live" != *@* ]] || live_tgt="${live#*@}"
+  if [[ "$STAGE" == status || "$STAGE" == verify ]]; then
+    FLOW_NS_EFF="$live_ns"; FLOW_TGT_EFF="$live_tgt"
+    [[ -z "$FLOW_NAMESPACES$FLOW_TARGETS" ]] || echo "   ℹ️  $STAGE reports the live FlowCollector filter — FLOW_NAMESPACES/FLOW_TARGETS apply only to the flowcollector stage"
+    return 0
+  fi
+  FLOW_NS_EFF="${FLOW_NAMESPACES:-$live_ns}"
+  [[ "$FLOW_NS_EFF" != custom ]] || die "FlowCollector $FC has processor.filters not written by this skill — set FLOW_NAMESPACES=all or ns1,ns2 to replace them."
+  if [[ "$FLOW_NS_EFF" == all ]]; then
+    FLOW_TGT_EFF=""
+    [[ -z "$FLOW_TARGETS" ]] || echo "   ℹ️  FLOW_TARGETS=$FLOW_TARGETS ignored — no namespace filter (set FLOW_NAMESPACES=ns1,ns2)"
+    return 0
+  fi
+  [[ "$live_tgt" != AllOutputs ]] || live_tgt="Loki,Metrics"
+  FLOW_TGT_EFF="${FLOW_TARGETS:-${live_tgt:-Loki}}"
+}
 features_yaml() { local IFS=','; local f; for f in $FEATURES; do printf '        - %s\n' "$f"; done; }
 fc_yaml() {
   cat <<EOF
@@ -326,6 +411,7 @@ spec:
 $(features_yaml)
   processor:
     consumerReplicas: $CONSUMER_REPLICAS
+$(filters_yaml)
   loki:
     enable: true
     mode: LokiStack
@@ -358,12 +444,12 @@ $(features_yaml)
 EOF
 }
 fc_ready() { [[ "$(oc get flowcollector "$FC" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == "True" ]]; }
-fc_sig()   { oc get flowcollector "$FC" -o jsonpath='{.spec.loki.mode}/{.spec.loki.lokiStack.name}/{.spec.agent.ebpf.sampling}/{.spec.agent.ebpf.privileged}/{.spec.agent.ebpf.features}/{.spec.processor.consumerReplicas}/{.spec.networkPolicy.additionalNamespaces}' 2>/dev/null || true; }
+fc_sig()   { oc get flowcollector "$FC" -o jsonpath='{.spec.loki.mode}/{.spec.loki.lokiStack.name}/{.spec.agent.ebpf.sampling}/{.spec.agent.ebpf.privileged}/{.spec.agent.ebpf.features}/{.spec.processor.consumerReplicas}/{.spec.networkPolicy.additionalNamespaces}' 2>/dev/null || true; echo "/flows=$(fc_flow_state)"; }
 want_sig() {
   local feats ans
   feats=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split(","),separators=(",",":")))' "$FEATURES")
   ans=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:],separators=(",",":")))' "$COO_NS" "$OLS_NS")
-  echo "LokiStack/$LOKI/$SAMPLING/true/$feats/$CONSUMER_REPLICAS/$ans"
+  echo "LokiStack/$LOKI/$SAMPLING/true/$feats/$CONSUMER_REPLICAS/$ans/flows=$(flow_state)"
 }
 stage_flowcollector() {
   echo ""; echo "== flowcollector =="
@@ -371,9 +457,9 @@ stage_flowcollector() {
     exists crd flowcollectors.flows.netobserv.io || { plan "! FlowCollector CRD missing — run 'install' first"; return; }
     loki_ready || plan "! LokiStack $LOKI not Ready — run 'loki' first"
     local err; err=$(fc_yaml | oc apply --dry-run=server -f - 2>&1 >/dev/null | tr -s '\n ' ' ') || plan "! FlowCollector rejected by the API server: ${err:0:240}"
-    if [[ "$(fc_sig)" == "$(want_sig)" ]]; then plan "= FlowCollector $FC (LokiStack $LOKI, sampling $SAMPLING, features $FEATURES)"
+    if [[ "$(fc_sig)" == "$(want_sig)" ]]; then plan "= FlowCollector $FC (LokiStack $LOKI, sampling $SAMPLING, features $FEATURES, flow filter: $(flow_desc))"
     elif exists flowcollector "$FC"; then plan "~ FlowCollector $FC $(fc_sig) → $(want_sig)"
-    else plan "+ FlowCollector $FC (LokiStack $LOKI, privileged eBPF, sampling $SAMPLING, features $FEATURES, NetworkPolicy + $COO_NS,$OLS_NS)"; fi
+    else plan "+ FlowCollector $FC (LokiStack $LOKI, privileged eBPF, sampling $SAMPLING, features $FEATURES, NetworkPolicy + $COO_NS,$OLS_NS, flow filter: $(flow_desc))"; fi
     fc_ready && plan "= FlowCollector Ready" || plan "… wait FlowCollector Ready"
     return
   fi
@@ -394,15 +480,37 @@ stage_verify() {
   echo ""; echo "== verify =="
   fc_ready || die "FlowCollector $FC not Ready."
   echo "   ✅ FlowCollector $FC Ready"
-  local port=18090 kport=19449 pf kpf token pod fail=0 created mem
+  local port=18090 kport=19449 pport=19091 pf kpf ppf="" token pod="" fail=0 created mem
   token=$(oc whoami -t)
   oc port-forward -n "$NS" svc/"$LOKI"-gateway-http "$port":8080 >/dev/null 2>&1 & pf=$!
   oc port-forward -n "$COO_NS" svc/korrel8r "$kport":9443 >/dev/null 2>&1 & kpf=$!
-  trap 'kill $pf $kpf 2>/dev/null || true' RETURN
+  if flow_metrics; then oc port-forward -n openshift-monitoring svc/thanos-querier "$pport":9091 >/dev/null 2>&1 & ppf=$!; fi
+  trap 'kill $pf $kpf $ppf 2>/dev/null || true' RETURN
   sleep 4
-  pod=$(oc get pods -n "$VERIFY_NS" --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
-  [[ -n "$pod" ]] || die "No running pod in $VERIFY_NS for the korrel8r check."
-  TOKEN="$token" PORT="$port" KPORT="$kport" VNS="$VERIFY_NS" VPOD="$pod" python3 "$SCRIPT_DIR/noo_verify.py" || fail=1
+  running_pod() { oc get pods -n "$1" --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true; }
+  local vns="$VERIFY_NS" n flow_ns="" ftg=""
+  if [[ "$FLOW_NS_EFF" == custom ]]; then
+    echo "   ⚠️  FlowCollector has a custom processor.filters query — flow scope not checked"
+  elif [[ "$FLOW_NS_EFF" != all ]]; then
+    flow_ns="$FLOW_NS_EFF"; ftg="$FLOW_TGT_EFF"
+    echo "   ℹ️  Flow filter: only flows to/from $flow_ns reach $ftg$([[ "$ftg" == Loki ]] && echo ' (netobserv_* metrics stay cluster-wide)')"
+    if [[ -z "$vns" ]]; then
+      # Rank listed namespaces by stored flows (a log-only pod such as goose-loggen has none).
+      local ranked; ranked=$(TOKEN="$token" PORT="$port" FLOW_NS="$flow_ns" python3 "$SCRIPT_DIR/noo_verify.py" --rank 2>/dev/null || true)
+      for n in $ranked; do [[ -n "$(running_pod "$n")" ]] && { vns="$n"; break; }; done
+      if [[ -n "$vns" ]]; then echo "   ℹ️  korrel8r check namespace: $vns (most stored flows among the filtered namespaces)"
+      else echo "   ⚠️  No filtered namespace ($flow_ns) has both a running pod and stored flows in the last 10 min — start a workload there (e.g. crc-incident-demo prep) or set VERIFY_NS to one of them"; vns="-"; fi
+    elif [[ ",$FLOW_NS_EFF," != *",$vns,"* ]]; then
+      echo "   ⚠️  VERIFY_NS=$vns is outside the flow filter — korrel8r finds no netflow for its pods"
+    fi
+  fi
+  vns="${vns:-openshift-console}"
+  if [[ "$vns" != - ]]; then
+    pod=$(running_pod "$vns")
+    [[ -n "$pod" ]] || echo "   ⚠️  No running pod in $vns for the korrel8r check"
+  fi
+  TOKEN="$token" PORT="$port" KPORT="$kport" PPORT="$pport" VNS="$vns" VPOD="$pod" FLOW_NS="$flow_ns" FLOW_TARGETS="$ftg" \
+    python3 "$SCRIPT_DIR/noo_verify.py" || fail=1
   mem=$(mem_pct)
   if [[ -n "$mem" ]] && (( mem <= MAX_MEM_PCT )); then echo "   ✅ Memory requests ${mem}% (≤ ${MAX_MEM_PCT}%)"
   else echo "   ❌ Memory requests ${mem:-?}% > ${MAX_MEM_PCT}%"; fail=1; fi
@@ -425,6 +533,7 @@ stage_status() {
   echo "   Other subs:    $(other_sub | tr '\n' ' ')"
   echo "   OBC:           $(oc get obc "$OBC" -n "$NS" -o jsonpath='{.status.phase}' 2>/dev/null)"
   echo "   LokiStack:     $(loki_spec) Ready=$(cond lokistack/$LOKI "$NS" Ready)"
+  echo "   Flow filter:   $(flow_desc)"
   echo "   FlowCollector: $(fc_sig) Ready=$(oc get flowcollector "$FC" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)"
   echo "   eBPF agent:    $(oc get ds netobserv-ebpf-agent -n "$PRIV_NS" -o jsonpath='{.status.numberReady}/{.status.desiredNumberScheduled}' 2>/dev/null)"
   echo "   Memory req:    $(mem_pct)%"
@@ -467,6 +576,9 @@ stage_teardown() {
 
 echo "=== Network Observability: stage=$STAGE$($DRY && echo ' (dry-run)') ==="
 stage_precheck
+FLOW_NS_EFF=all
+FLOW_TGT_EFF=""
+case "$STAGE" in flowcollector|all|verify|status) resolve_flow ;; esac
 case "$STAGE" in
   precheck)      ;;
   install)       stage_install ;;

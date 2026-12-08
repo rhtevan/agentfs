@@ -3,18 +3,21 @@
 #
 # Scenario (namespace incident-demo): frontend calls backend every second.
 # trigger pushes a bad DATABASE_URL to the backend ConfigMap and restarts it
-# (strategy Recreate) → backend crash-loops, frontend logs 502 → two UWM
-# alerts (warning) fire → the COO health analyzer groups them into one
-# incident (Observe → Incidents) → the Troubleshooting Panel walks from the
-# alert to the pod, its logs (Loki), network flows (NOO) and metrics.
-# fix restores the config; the alerts resolve.
+# (strategy Recreate) → backend crash-loops, frontend logs 502 → three UWM
+# alerts (warning) fire: crash loop and frontend 5xx (app metrics) plus a
+# NetObserv network health alert (frontend → backend traffic not delivered)
+# → the COO health analyzer groups them into one incident (Observe → Alerting
+# → Incidents) → the Troubleshooting Panel walks from the alert to the pod,
+# its logs (Loki), traces (Tempo), network flows (NOO) and metrics; the
+# network alert also shows on Observe → Network Health, the app on a Perses
+# dashboard. fix restores the config; the alerts resolve.
 #
 # Everything the demo deploys is generated here from scripts/app/*.py —
 # no external source. Prerequisites are checked, never installed.
 set -uo pipefail
 # shellcheck source=/dev/null
 source "$HOME/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-incident-demo" "1.0.0" 2>/dev/null || true
+trace_init "crc-incident-demo" "1.1.1" 2>/dev/null || true
 
 export CTX="${CTX:-crc-admin}"
 oc_(){ oc --context "$CTX" "$@"; }
@@ -30,27 +33,35 @@ OLS_NS=openshift-lightspeed
 RULE=incident-demo-alerts
 A_CRASH=IncidentDemoBackendCrashLooping
 A_5XX=IncidentDemoFrontendErrors
-ALERT_RE="$A_CRASH|$A_5XX"
+A_NET=IncidentDemoBackendTrafficUndelivered     # NetObserv metrics, label netobserv="true" → Network Health
+ALERT_RE="$A_CRASH|$A_5XX|$A_NET"
+OTEL_NS=openshift-tracing                      # crc-tracing-config: collector 'otel', TempoMonolithic 'platform'
+OTEL_EP="http://otel-collector.$OTEL_NS.svc:4318"
+DASH=incident-demo                             # PersesDashboard (Observe → Dashboards (Perses))
 IMAGE="registry.access.redhat.com/ubi9/python-312-minimal@sha256:d6a5232a1befc70acdb93ccdcc97202eeef53701bcbb90c5398f7006c68ca318"
 GOOD_URL="postgres://orders@db.incident-demo.svc:5432/orders"
 BAD_URL="postgres//orders@db.incident-demo.svc:5432/orders"   # missing ':' — the "bad config push"
 TRIGGER_TIMEOUT="${TRIGGER_TIMEOUT:-180}"
 INCIDENT_TIMEOUT="${INCIDENT_TIMEOUT:-600}"
 RESOLVE_TIMEOUT="${RESOLVE_TIMEOUT:-600}"
-LPORT="${LPORT:-19461}"; KPORT="${KPORT:-19462}"
+LPORT="${LPORT:-19461}"; KPORT="${KPORT:-19462}"; NPORT="${NPORT:-19463}"; TPORT="${TPORT:-19464}"
+PPORT="${PPORT:-19467}"                        # svc/perses (Perses API) — teardown removes the leftover project
 
 usage(){
   cat <<'EOF'
 usage: demo.sh <stage> [--dry-run]
-  prep       check prerequisites (COO plugins, UWM, CLF includes incident-demo, FlowCollector),
-             deploy the healthy app + alert rules, run crc-logging-config loggen + verify
+  prep       check prerequisites (COO plugins incl. Perses, UWM, CLF includes incident-demo, FlowCollector +
+             flow filters, tracing collector), deploy the healthy app (traced) + 3 alert rules + Perses
+             dashboard, run crc-logging-config loggen + verify
   trigger    bad DATABASE_URL → backend crash-loops, frontend 502s (CRITICAL=yes: crash alert critical
              → creates an OLS AgenticRun); waits until the crash loop is visible
   fix        restore the config (and warning severity); waits until the frontend gets 200s again
   status     read-only: state, pods, alerts, incident map, AgenticRuns from this demo
-  evidence   read-only: Loki backend ERROR / frontend 502 lines + korrel8r neighbours of the frontend pod
+  evidence   read-only: Loki ERROR / 502 lines, Tempo error spans, SYN-only flows, network health alert,
+             korrel8r neighbours of the frontend pod (log, trace, netflow)
   reset      back to "ready" (healthy, namespace kept); lists — CONFIRM=yes applies
-  teardown   delete namespace incident-demo (+ goose-loggen unless ols-demo is prepared); CONFIRM=yes
+  teardown   delete namespace incident-demo, then its leftover Perses project (+ goose-loggen unless
+             ols-demo is prepared); CONFIRM=yes
   walk       presenter guide: start card + the card for the current state (read-only)
   continue   run the one safe next step for the current state, then print the next card
 EOF
@@ -106,6 +117,70 @@ spec:
       annotations:
         summary: Frontend returns 5xx for most calls (incident demo)
         description: Pod {{ \$labels.pod }} in $NS answers {{ \$value | humanizePercentage }} of calls with 502 (backend unreachable).
+    - alert: $A_NET
+      # NetObserv flow metrics. Their 'namespace' label is the flow's namespace, so UWM's enforced
+      # namespace="$NS" keeps them. % of frontend → backend Service bytes that reach no backend pod:
+      # measured ~0 % healthy (pod ingress ≥ Service egress), 100 % in the outage (pod ingress 0).
+      expr: 100 * clamp_min(1 - ((sum by (DstK8S_Namespace) (rate(netobserv_workload_ingress_bytes_total{namespace="$NS",SrcK8S_OwnerName="frontend",DstK8S_OwnerName="backend",DstK8S_Type="Pod"}[2m])) or 0 * sum by (DstK8S_Namespace) (rate(netobserv_workload_egress_bytes_total{namespace="$NS",SrcK8S_OwnerName="frontend",DstK8S_OwnerName="backend",DstK8S_Type="Service"}[2m]))) / sum by (DstK8S_Namespace) (rate(netobserv_workload_egress_bytes_total{namespace="$NS",SrcK8S_OwnerName="frontend",DstK8S_OwnerName="backend",DstK8S_Type="Service"}[2m]))), 0) > 50
+      for: 1m
+      labels: {severity: warning, demo: incident-demo, netobserv: "true"}
+      annotations:
+        summary: Frontend traffic to the backend Service reaches no backend pod (incident demo)
+        description: '{{ \$value | printf "%.0f" }}% of frontend → backend Service traffic in $NS is not delivered to a backend pod (NetObserv flows: SYN without reply).'
+        netobserv_io_network_health: '{"namespaceLabels":["DstK8S_Namespace"],"threshold":"50","unit":"%","upperBound":"100","trafficLink":{"backAndForth":true}}'
+EOF
+}
+dash_yaml(){  # PersesDashboard; panels use the default global datasource (Thanos Querier)
+  local f='SrcK8S_OwnerName="frontend",DstK8S_OwnerName="backend"'
+  cat <<EOF
+apiVersion: perses.dev/v1alpha2
+kind: PersesDashboard
+metadata:
+  name: $DASH
+  namespace: $NS
+  labels: {app.kubernetes.io/part-of: incident-demo, crc.agentfs/purpose: incident-demo}
+spec:
+  config:
+    display: {name: "Incident demo — app and network"}
+    duration: 30m
+    refreshInterval: 15s
+    layouts:
+    - kind: Grid
+      spec:
+        display: {title: "Application (UWM metrics)"}
+        items:
+        - {x: 0, y: 0, width: 8, height: 7, content: {\$ref: "#/spec/panels/calls"}}
+        - {x: 8, y: 0, width: 8, height: 7, content: {\$ref: "#/spec/panels/errors"}}
+        - {x: 16, y: 0, width: 8, height: 7, content: {\$ref: "#/spec/panels/latency"}}
+        - {x: 0, y: 7, width: 24, height: 6, content: {\$ref: "#/spec/panels/restarts"}}
+    - kind: Grid
+      spec:
+        display: {title: "Network (NetObserv flow metrics)"}
+        items:
+        - {x: 0, y: 0, width: 12, height: 7, content: {\$ref: "#/spec/panels/netbytes"}}
+        - {x: 12, y: 0, width: 12, height: 7, content: {\$ref: "#/spec/panels/undelivered"}}
+    panels:
+$(dash_panel calls "Frontend calls/s by code" "sum by (code) (rate(incident_demo_frontend_requests_total{namespace=\"$NS\"}[1m]))" "{{code}}")
+$(dash_panel errors "Frontend 5xx ratio (%) — alert > 50" "100 * sum(rate(incident_demo_frontend_requests_total{namespace=\"$NS\",code=\"502\"}[1m])) / sum(rate(incident_demo_frontend_requests_total{namespace=\"$NS\"}[1m]))" "5xx %")
+$(dash_panel latency "Backend call latency p95 (s)" "histogram_quantile(0.95, sum by (le, code) (rate(incident_demo_frontend_request_duration_seconds_bucket{namespace=\"$NS\"}[2m])))" "p95 {{code}}")
+$(dash_panel restarts "Backend restarts (crash loop alert: ≥ 2 and never ready)" "max by (pod) (kube_pod_container_status_restarts_total{namespace=\"$NS\",container=\"backend\"})" "{{pod}}")
+$(dash_panel netbytes "Frontend → backend bytes/s: sent to Service vs received by pods" "sum by (DstK8S_Type) (rate(netobserv_workload_egress_bytes_total{namespace=\"$NS\",$f,DstK8S_Type=\"Service\"}[1m])) or sum by (DstK8S_Type) (rate(netobserv_workload_ingress_bytes_total{namespace=\"$NS\",$f,DstK8S_Type=\"Pod\"}[1m]))" "{{DstK8S_Type}}")
+$(dash_panel undelivered "Undelivered to backend pods (%) — network health alert > 50" "100 * clamp_min(1 - ((sum(rate(netobserv_workload_ingress_bytes_total{namespace=\"$NS\",$f,DstK8S_Type=\"Pod\"}[2m])) or 0 * sum(rate(netobserv_workload_egress_bytes_total{namespace=\"$NS\",$f,DstK8S_Type=\"Service\"}[2m]))) / sum(rate(netobserv_workload_egress_bytes_total{namespace=\"$NS\",$f,DstK8S_Type=\"Service\"}[2m]))), 0)" "undelivered %")
+EOF
+}
+dash_panel(){  # dash_panel <id> <title> <promql> <legend>
+  cat <<EOF
+      $1:
+        kind: Panel
+        spec:
+          display: {name: "$2"}
+          plugin: {kind: TimeSeriesChart, spec: {}}
+          queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec: {query: '$3', seriesNameFormat: '$4'}
 EOF
 }
 deploy_yaml(){  # deploy_yaml <name> <extra env yaml> <strategy> <template annotation>
@@ -124,7 +199,7 @@ spec:
     metadata:
       labels: {app: $1, app.kubernetes.io/part-of: incident-demo}
       # code hash: a change to scripts/app/<name>.py rolls the pod (a ConfigMap update alone does not)
-      annotations: {demo.agentfs/code: "$(sha256sum "$DIR/app/$1.py" | cut -c1-12)"${4:+, $4}}
+      annotations: {demo.agentfs/code: "$(cat "$DIR/app/$1.py" "$DIR/app/otlp.py" | sha256sum | cut -c1-12)"${4:+, $4}}
     spec:
       securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
       containers:
@@ -133,6 +208,10 @@ spec:
         command: [python3, /app/$1.py]
         env:
         - {name: PYTHONUNBUFFERED, value: "1"}
+        - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "$OTEL_EP"}
+        - {name: OTEL_SERVICE_NAME, value: "$1"}
+        - name: POD_NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
 $2
         ports: [{name: http, containerPort: 8080}]
         readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5}
@@ -171,6 +250,8 @@ data:
 $(indent "$DIR/app/backend.py")
   frontend.py: |
 $(indent "$DIR/app/frontend.py")
+  otlp.py: |
+$(indent "$DIR/app/otlp.py")
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -199,13 +280,15 @@ spec:
   endpoints: [{port: http, path: /metrics, interval: 15s}]
 ---
 EOF
+  dash_yaml
+  echo "---"
   rule_yaml warning
 }
 app_diff(){  # plan lines for app_yaml vs the cluster
   local out rc=0 objs
   if ! oc_ get ns "$NS" >/dev/null 2>&1; then
     if app_yaml | oc_ apply --dry-run=client -f - >/dev/null 2>&1; then
-      plan "+ namespace $NS: ConfigMaps incident-demo-app + backend-config, Deployments/Services frontend + backend, ServiceMonitor frontend, PrometheusRule $RULE ($A_CRASH, $A_5XX — warning)"
+      plan "+ namespace $NS: ConfigMaps incident-demo-app + backend-config, Deployments/Services frontend + backend (traces → $OTEL_EP), ServiceMonitor frontend, PersesDashboard $DASH, PrometheusRule $RULE ($A_CRASH, $A_5XX, $A_NET — warning)"
     else plan "! client-side validation of the demo manifests failed"; fi
     return
   fi
@@ -227,6 +310,22 @@ prom(){  # prom <promql> -> JSON result array; non-zero when thanos-querier is u
   curl -sk --max-time 20 -G -H "Authorization: Bearer $TOKEN" "https://$THANOS/api/v1/query" \
     --data-urlencode "query=$1" 2>/dev/null | jq -ce '.data.result'
 }
+# Perses API: perses-operator creates a Perses project per namespace with CR
+# dashboards; deleting the namespace removes the dashboard but not the project.
+PBODY=""; PF_PERSES=""
+perses(){  # perses <METHOD> <path> -> prints the HTTP code (000: no connection); body in $PBODY
+  curl -sk --max-time 15 -o "$PBODY" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOKEN" \
+    "https://localhost:$PPORT$2" 2>/dev/null || true
+}
+perses_up(){  # call in the parent shell; returns 1 when the API is unreachable
+  [[ -n "$TOKEN" ]] || TOKEN=$(oc_ whoami -t 2>/dev/null) || return 1
+  [[ -n "$PBODY" ]] || { PBODY=$(mktemp); trap 'kill "$PF_PERSES" 2>/dev/null; rm -f "$PBODY"' EXIT; }
+  [[ "$(perses GET /api/v1/projects)" == 200 ]] && return 0
+  # plain oc, not oc_: a backgrounded function makes $! the subshell, and killing it orphans oc
+  oc --context "$CTX" -n "$COO_NS" port-forward svc/perses "$PPORT:8080" >/dev/null 2>&1 & PF_PERSES=$!
+  for _ in $(seq 1 20); do sleep 0.5; [[ "$(perses GET /api/v1/projects)" == 200 ]] && return 0; done
+  return 1
+}
 alerts_now(){ prom "ALERTS{namespace=\"$NS\",alertname=~\"$ALERT_RE\"}" \
   | jq -r '[.[] | "\(.metric.alertname)=\(.metric.alertstate)(\(.metric.severity))"] | unique | join(" ")'; }
 mapped_now(){ prom "cluster_health_components_map{src_namespace=\"$NS\"}" \
@@ -247,7 +346,7 @@ detect(){  # sets STATE WHY URL FIXED_AT TRIG_AT SEV ALERTS_NOW MAPPED_NOW
   local missing=() o firing=0 mapped=0 a
   URL=""; FIXED_AT=""; TRIG_AT=""; SEV=""; ALERTS_NOW=""; MAPPED_NOW=""
   if oc_ get ns "$NS" -o name >/dev/null 2>&1; then
-    for o in deploy/frontend deploy/backend cm/backend-config cm/incident-demo-app servicemonitor/frontend "prometheusrule/$RULE"; do
+    for o in deploy/frontend deploy/backend cm/backend-config cm/incident-demo-app servicemonitor/frontend "prometheusrule/$RULE" "persesdashboard/$DASH"; do
       oc_ -n "$NS" get "$o" -o name >/dev/null 2>&1 || missing+=("$o")
     done
   else missing+=("namespace/$NS"); fi
@@ -258,13 +357,13 @@ detect(){  # sets STATE WHY URL FIXED_AT TRIG_AT SEV ALERTS_NOW MAPPED_NOW
   SEV=$(rule_sev)
   ALERTS_NOW=$(alerts_now) || fail "cannot query thanos-querier (route thanos-querier in openshift-monitoring) — state unknown"
   MAPPED_NOW=$(mapped_now) || fail "cannot query thanos-querier for cluster_health_components_map — state unknown"
-  for a in "$A_CRASH" "$A_5XX"; do
+  for a in "$A_CRASH" "$A_5XX" "$A_NET"; do
     [[ "$ALERTS_NOW" == *"$a=firing"* ]] && firing=$((firing + 1))
     [[ "$MAPPED_NOW" == *"$a("* ]] && mapped=$((mapped + 1))
   done
   if [[ "$URL" != "$GOOD_URL" ]]; then
-    if (( firing == 2 && mapped == 2 )); then STATE=incident; WHY="backend config broken; both alerts firing and grouped by the health analyzer"
-    else STATE=triggered; WHY="backend config broken; alerts firing $firing/2, in the incident map $mapped/2"; fi
+    if (( firing == 3 && mapped == 3 )); then STATE=incident; WHY="backend config broken; all 3 alerts firing and grouped by the health analyzer"
+    else STATE=triggered; WHY="backend config broken; alerts firing $firing/3, in the incident map $mapped/3"; fi
   elif [[ -n "$ALERTS_NOW" ]]; then STATE=fixing; WHY="config restored; demo alerts still active"
   elif [[ -n "$FIXED_AT" ]]; then STATE=resolved; WHY="config restored at $FIXED_AT; no demo alert active"
   else STATE=ready; WHY="prepared and healthy; no demo alert active"; fi
@@ -281,7 +380,8 @@ show_state(){  # show_state <label>
   card=$(card_of "$STATE"); [[ -n "$card" ]] || fail "no card for state '$STATE' in $TALK"
   echo "$card"
   c=$(console)
-  [[ -n "$c" && "$STATE" != prep ]] && { echo; echo "🖥️  Incidents: $c/monitoring/incidents · Alerts: $c/monitoring/alerts · Network Traffic: $c/netflow-traffic · Pods: $c/k8s/ns/$NS/pods"; }
+  [[ -n "$c" && "$STATE" != prep ]] && { echo; echo "🖥️  Incidents: $c/monitoring/incidents · Alerts: $c/monitoring/alerts · Dashboards (Perses): $c/monitoring/v2/dashboards · Traces: $c/observe/traces"
+    echo "    Network Traffic: $c/netflow-traffic · Network Health: $c/network-health · Pods: $c/k8s/ns/$NS/pods"; }
   echo; echo "WALK_STATE=$STATE"
 }
 
@@ -297,17 +397,32 @@ prep_checks(){  # prints ✅/❌; returns 1 when anything is missing
   else echo "  ❌ User Workload Monitoring off — crc-post-setup-config (ENABLE_UWM=true … --part 1)"; bad=1; fi
   if [[ "$(oc_ get uiplugin monitoring -o jsonpath='{.spec.monitoring.clusterHealthAnalyzer.enabled}' 2>/dev/null)" == true ]] \
      && [[ "$(oc_ -n "$COO_NS" get deploy health-analyzer -o jsonpath='{.status.availableReplicas}' 2>/dev/null)" -ge 1 ]] 2>/dev/null; then
-    echo "  ✅ UIPlugin monitoring with clusterHealthAnalyzer (Observe → Incidents)"
+    echo "  ✅ UIPlugin monitoring with clusterHealthAnalyzer (Observe → Alerting → Incidents)"
   else echo "  ❌ Incident Detection missing — crc-coo-config plugins (UIPlugin monitoring, clusterHealthAnalyzer)"; bad=1; fi
   if oc_ get uiplugin troubleshooting-panel >/dev/null 2>&1 && oc_ -n "$COO_NS" get svc korrel8r >/dev/null 2>&1; then
     echo "  ✅ UIPlugin troubleshooting-panel + korrel8r"
   else echo "  ❌ Troubleshooting Panel missing — crc-coo-config plugins"; bad=1; fi
+  if [[ "$(oc_ get uiplugin monitoring -o jsonpath='{.spec.monitoring.perses.enabled}' 2>/dev/null)" == true ]] && oc_ get crd persesdashboards.perses.dev >/dev/null 2>&1; then
+    echo "  ✅ Perses dashboards enabled (UIPlugin monitoring perses, CRD persesdashboards.perses.dev)"
+  else echo "  ❌ Perses dashboards missing — crc-coo-config plugins (UIPlugin monitoring perses.enabled)"; bad=1; fi
+  if oc_ -n "$OTEL_NS" get svc otel-collector >/dev/null 2>&1 && [[ "$(oc_ -n "$OTEL_NS" get tempomonolithic platform -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == True ]]; then
+    echo "  ✅ Tracing: collector otel-collector.$OTEL_NS:4318 + TempoMonolithic platform Ready (Observe → Traces)"
+  else echo "  ❌ Tracing missing — crc-tracing-config all (collector otel + TempoMonolithic platform in $OTEL_NS)"; bad=1; fi
   incl=$(clf_ns)
   if [[ ",$incl," == *",$NS,"* ]]; then echo "  ✅ ClusterLogForwarder collector includes $NS ($incl)"
   else echo "  ❌ ClusterLogForwarder collector does not include $NS (now: '${incl:-none}') — crc-logging-config: LOG_NAMESPACES=\"${incl:+$incl,}$NS\" … forwarder (this demo never edits the CLF)"; bad=1; fi
   if [[ "$(oc_ get flowcollector cluster -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == True ]]; then
     echo "  ✅ FlowCollector cluster Ready (network flows for the Troubleshooting Panel)"
   else echo "  ❌ FlowCollector cluster not Ready — crc-noo-config"; bad=1; fi
+  # Flow filters (crc-noo-config FLOW_NAMESPACES/FLOW_TARGETS): entries for '' (all), Loki or Metrics must keep $NS
+  local fl t sel
+  fl=$(oc_ get flowcollector cluster -o jsonpath='{range .spec.processor.filters[*]}{.outputTarget}|{.query}{"\n"}{end}' 2>/dev/null || true)
+  for t in Loki Metrics; do
+    sel=$(grep -E "^($t)?\|" <<<"$fl" || true)
+    if [[ -z "$sel" ]]; then echo "  ✅ $t: flows kept for all namespaces (no $t flow filter)"
+    elif grep -q "K8S_Namespace=\"$NS\"" <<<"$sel"; then echo "  ✅ $t flow filter keeps $NS"
+    else echo "  ❌ $t flow filter drops $NS — crc-noo-config: FLOW_NAMESPACES=<current list>,$NS … flowcollector (this demo never edits the FlowCollector)"; bad=1; fi
+  done
   [[ -f "$LOG_SKILL" ]] || { echo "  ❌ crc-logging-config not found at $LOG_SKILL"; bad=1; }
   return $bad
 }
@@ -403,7 +518,7 @@ stage_fix(){
   done
   oc_ -n "$NS" logs deploy/frontend --tail=2 2>/dev/null | sed 's/^/  frontend│ /'
   trace_step 2 "fixed" 0 "" 2>/dev/null || true
-  echo "  ℹ️  alerts resolve ~0.5–2 min after the fix (measured 35–102 s; kube-state-metrics is scraped every 2 min)"
+  echo "  ℹ️  alerts resolve ~0.5–2 min after the fix (measured 35–102 s; kube-state-metrics is scraped every 2 min; the network alert follows its 2 min flow-rate window)"
 }
 
 # ---------------------------------------------------------------- status / evidence
@@ -425,13 +540,19 @@ stage_status(){
 stage_evidence(){
   local pod pids=() rc
   pod=$(frontend_pod); [[ -n "$pod" ]] || fail "no running frontend pod in $NS — run prep"
-  oc_ -n "$LOG_NS" port-forward svc/logging-loki-gateway-http "$LPORT:8080" >/dev/null 2>&1 & pids+=($!)
-  oc_ -n "$COO_NS" port-forward svc/korrel8r "$KPORT:9443" >/dev/null 2>&1 & pids+=($!)
+  oc --context "$CTX" -n "$LOG_NS" port-forward svc/logging-loki-gateway-http "$LPORT:8080" >/dev/null 2>&1 & pids+=($!)
+  oc --context "$CTX" -n "$COO_NS" port-forward svc/korrel8r "$KPORT:9443" >/dev/null 2>&1 & pids+=($!)
+  oc --context "$CTX" -n netobserv port-forward svc/loki-gateway-http "$NPORT:8080" >/dev/null 2>&1 & pids+=($!)
+  oc --context "$CTX" -n "$OTEL_NS" port-forward svc/tempo-platform-gateway "$TPORT:8080" >/dev/null 2>&1 & pids+=($!)
   # shellcheck disable=SC2064
   trap "kill ${pids[*]} 2>/dev/null || true" EXIT
-  for _ in $(seq 1 20); do curl -sk -o /dev/null "https://localhost:$LPORT" && curl -sk -o /dev/null "https://localhost:$KPORT" && break; sleep 0.5; done
-  echo "== evidence (what the Troubleshooting Panel shows, measured)"
-  TOKEN="$(oc_ whoami -t)" LPORT="$LPORT" KPORT="$KPORT" NS="$NS" POD="$pod" WINDOW="${WINDOW:-30}" python3 "$DIR/evidence.py"; rc=$?
+  local p; for p in "$LPORT" "$KPORT" "$NPORT" "$TPORT"; do
+    for _ in $(seq 1 20); do curl -sk -o /dev/null "https://localhost:$p" && break; sleep 0.5; done
+  done
+  [[ -n "$THANOS" ]] || THANOS=$(oc_ -n openshift-monitoring get route thanos-querier -o jsonpath='{.spec.host}' 2>/dev/null)
+  echo "== evidence (what the Troubleshooting Panel, Traces, Network Traffic and Network Health show, measured)"
+  TOKEN="$(oc_ whoami -t)" LPORT="$LPORT" KPORT="$KPORT" NPORT="$NPORT" TPORT="$TPORT" THANOS="$THANOS" A_NET="$A_NET" \
+    NS="$NS" POD="$pod" WINDOW="${WINDOW:-30}" python3 "$DIR/evidence.py"; rc=$?
   [[ $rc -eq 0 ]] && echo "EVIDENCE_RESULT=PASS" || echo "EVIDENCE_RESULT=FAIL"
   finish "$rc"
 }
@@ -469,14 +590,21 @@ stage_reset(){
   echo "  ✅ reset done"
 }
 stage_teardown(){
-  local runs loggen=keep out sig
+  local runs loggen=keep out sig pdel=""
   runs=$(demo_runs)
   echo "== teardown"
   if oc_ get ns "$NS" >/dev/null 2>&1; then
-    plan "- namespace $NS (app, alert rules, ServiceMonitor; its logs become unqueryable — Loki authorises per existing namespace)"
+    plan "- namespace $NS (app, alert rules, ServiceMonitor, Perses dashboard; its logs become unqueryable — Loki authorises per existing namespace)"
     [[ "$(rule_sev)" == critical || -n "$runs" ]] && plan "… first restore warning severity and wait for the demo alerts to resolve (else the adapter re-creates the run)"
   else plan "= namespace $NS absent"; fi
   [[ -n "$runs" ]] && plan "- AgenticRun(s) in $OLS_NS: $runs"
+  if perses_up; then
+    case "$(perses GET "/api/v1/projects/$NS")" in
+      200) pdel=yes; plan "- Perses project $NS (left by perses-operator for the CR dashboard; it outlives the namespace)" ;;
+      404) plan "= Perses project $NS absent" ;;
+      *)   plan "! Perses API GET project $NS failed" ;;
+    esac
+  else plan "! cannot reach the Perses API (svc/perses in $COO_NS)"; fi
   if oc_ get ns "$OTHER_DEMO_NS" >/dev/null 2>&1; then
     plan "= goose-loggen kept (namespace $OTHER_DEMO_NS exists — crc-ols-demo still prepared)"
   else
@@ -489,8 +617,10 @@ stage_teardown(){
   fi
   plan "= kept: COO plugins, logging stack, CLF namespaces list, NOO (owned by their skills)"
   [[ -n "$DRY" ]] && dry_result
+  (( ERR )) && fail "a check above failed (!) — nothing changed"
   (( PENDING )) || { echo "  ✅ nothing to tear down"; finish 0; }
   local what="namespace $NS"
+  [[ -n "$pdel" ]] && what+=", Perses project $NS"
   [[ -n "$runs" ]] && what+=", AgenticRun(s) $runs"
   [[ "$loggen" == remove ]] && what+=", Deployment goose-loggen"
   [[ "${CONFIRM:-}" == yes ]] || { echo; echo "❌ teardown deletes $what. Re-run with CONFIRM=yes after user approval."; finish 1; }
@@ -502,6 +632,11 @@ stage_teardown(){
   # shellcheck disable=SC2086
   [[ -n "$runs" ]] && oc_ -n "$OLS_NS" delete agenticrun $runs | sed 's/^/  /'
   oc_ delete ns "$NS" --ignore-not-found --wait=true --timeout=180s | sed 's/^/  /' || fail "namespace $NS not deleted within 180s"
+  if [[ -n "$pdel" ]]; then   # after the namespace: perses-operator recreates the project while the CR dashboard exists
+    sleep 5   # let the operator drop the CR dashboard first
+    out=$(perses DELETE "/api/v1/projects/$NS")
+    if [[ "$out" =~ ^2 ]]; then echo "  ✅ Perses project $NS deleted (HTTP $out)"; else fail "deleting Perses project $NS gave HTTP $out"; fi
+  fi
   if [[ "$loggen" == remove ]]; then
     CONFIRM=yes LOG_NAMESPACES="$(clf_ns)" bash "$LOG_SKILL" loggen-remove || fail "loggen-remove failed"
   fi

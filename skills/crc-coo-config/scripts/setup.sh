@@ -519,7 +519,7 @@ stage_incident_simulate() {
   echo "   Mapped:  ${mapped:-none}" | sed '2,$s/^/            /'
   [[ "$firing" == *GooseCrashLooping* && "$firing" == *GooseDeploymentUnavailable* ]] || die "Alerts did not fire within ${INCIDENT_TIMEOUT}s. Inspect: oc get prometheusrule -n $INCIDENT_NS; thanos-ruler-user-workload logs."
   [[ "$mapped" == *GooseCrashLooping* && "$mapped" == *GooseDeploymentUnavailable* ]] || die "Alerts fire but are not in cluster_health_components_map (health-analyzer does not see them)."
-  echo "   ✅ Simulated incident detected by the health analyzer (Observe → Incidents)"
+  echo "   ✅ Simulated incident detected by the health analyzer (Observe → Alerting → Incidents)"
   if oc get svc korrel8r -n "$NS" >/dev/null 2>&1; then
     local kpf; oc port-forward -n "$NS" svc/korrel8r 19445:9443 >/dev/null 2>&1 & kpf=$!
     sleep 3
@@ -543,7 +543,7 @@ stage_incident_clear() {
   [[ -n "$objs" ]] || { echo "   ✅ Nothing to clear"; return 0; }
   [[ "${CONFIRM:-}" == "yes" ]] || die "incident-clear deletes the simulation objects. Re-run with CONFIRM=yes."
   for o in $objs; do oc delete "$o" -n "$INCIDENT_NS" --ignore-not-found >/dev/null && echo "   ✅ deleted $o"; done
-  echo "   (alerts resolve within ~1–5 min; the incident stays in Observe → Incidents history)"
+  echo "   (alerts resolve within ~1–5 min; the incident stays in Observe → Alerting → Incidents history)"
   trace_step 7 "incident_clear" 0 "" 2>/dev/null || true
 }
 

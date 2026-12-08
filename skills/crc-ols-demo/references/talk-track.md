@@ -40,7 +40,7 @@
 
 ## incident
 **Act 1 · Ask Lightspeed for the root cause**
-- Show: Observe → Incidents → the incident (layer/component `Others`)
+- Show: Observe → Alerting → Incidents → the incident (layer/component `Others`)
 - Show: open Lightspeed (✨ in the console header) and paste:
   ```
   Investigate the current incident in the ols-demo namespace: find the incident, correlate the related objects and logs, and tell me the likely root cause.
@@ -58,10 +58,11 @@
   ```
 - Say: Lightspeed calls `show_timeseries` → an inline Perses chart: the OOM sawtooth (climb to 128Mi, drop, repeat)
 - Watch out: the chart is sparse — 30–60 s samples miss most peaks, so it reads as a jagged climb, not a clean sawtooth
-- Show: click **Add to dashboard** under the chart → save it
-- Show: Observe → Dashboards (Perses) at `/monitoring/v2/dashboards` → the new dashboard
+- Show: click **Add to dashboard** under the chart → pick **OLS demo** (`ols-demo-starter`, project `ols-demo`) → save
+- Watch out: the button shows only once a dashboard exists — prep created the empty starter; if it is missing, create a dashboard in Observe → Dashboards (Perses), then reload the chat
+- Show: Observe → Dashboards (Perses) at `/monitoring/v2/dashboards` → project `ols-demo` → the dashboard with the chart
 - Watch out: the dashboard check finds only what the browser saved — no click, no dashboard
-- Next: `hey continue ols demo` (read-only: lists PersesDashboards saved since the trigger)
+- Next: `hey continue ols demo` (read-only: asks the Perses API for dashboards saved since the trigger)
 - Skip Act 2: `hey fix ols demo`
 
 ## saved
@@ -84,5 +85,5 @@
 - Say: alert → incident → Lightspeed root cause (MCP: incidents + korrel8r + logs) → chart → dashboard → fix
 - Say: same incident, no Lightspeed → the Troubleshooting Panel (`crc-incident-demo`)
 - Next — pick one (continue stops here; both ask before changing anything):
-  - run again: `hey reset ols demo` (healthy cache; demo dashboards deleted; namespace kept) → `hey continue ols demo`
-  - finish: `hey teardown ols demo` (deletes namespace `ols-demo` and demo dashboards; goose-loggen too unless `incident-demo` is prepared)
+  - run again: `hey reset ols demo` (healthy cache; saved dashboards in Perses project `ols-demo` deleted, starter emptied; namespace kept) → `hey continue ols demo`
+  - finish: `hey teardown ols demo` (deletes namespace `ols-demo`, then Perses project `ols-demo`; goose-loggen too unless `incident-demo` is prepared)

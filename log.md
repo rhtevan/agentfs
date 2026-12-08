@@ -2,6 +2,121 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-07 22:33
+- pre-push allowlist: runtime bearer-token curl examples and localhost port-forward URLs also accepted in knowledge/coo-ocp5-observability (.pre-push-allowlist)
+
+## 2026-12-07 22:29
+- lightspeed-dashboards: confirmed an API-created empty dashboard makes Add to dashboard appear (crc-ols-demo v1.1.0 cycle) (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+- crc-ols-demo SKILL.md: Measured v1.1.0 cycle (API starter makes Add to dashboard appear; FOUND; reset/teardown); T12-T14 passed; drop Unverified note (skills/crc-ols-demo/SKILL.md)
+
+## 2026-12-07 22:12
+- lightspeed-dashboards: Add to dashboard measured 2026-12-08 (needs an existing dashboard; saves via the Perses API, not CRs; Perses projects outlive namespaces; API commands) (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+
+## 2026-12-07 22:11
+- crc-incident-demo talk-track: resolved card names the Perses project cleanup (skills/crc-incident-demo/references/talk-track.md)
+- crc-incident-demo SKILL.md: S10 teardown deletes the leftover Perses project; Gotcha Perses project outlives the namespace; version row 1.1.1 (skills/crc-incident-demo/SKILL.md)
+
+## 2026-12-07 22:10
+- crc-incident-demo: teardown deletes the leftover Perses project incident-demo (Perses API, after the namespace); evidence port-forwards use plain oc so the trap kills them (fixes orphaned port-forwards) (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 22:09
+- crc-ols-demo talk-track: Act 2 card picks the ols-demo-starter dashboard, notes the button needs an existing dashboard; resolved card names the Perses cleanup (skills/crc-ols-demo/references/talk-track.md)
+- crc-ols-demo SKILL.md: S2/S7/S12/S13 Perses API (starter, dashboard-check, cleanup); Measured Add to dashboard 2026-12-08; T12-T14; Troubleshooting no-button + Perses API rows; Gotcha Perses saves are not CRs; version row 1.1.0 (skills/crc-ols-demo/SKILL.md)
+
+## 2026-12-07 22:08
+- crc-ols-demo: port-forwards (Perses, rehearse OLS) started with plain oc so cleanup kills oc, not a wrapper subshell (fixes orphaned port-forward) (skills/crc-ols-demo/scripts/demo.sh)
+
+## 2026-12-07 22:07
+- crc-ols-demo: Perses API for dashboard-check/detect; prep creates Perses project ols-demo + empty starter dashboard (enables Add to dashboard); reset deletes saved dashboards in project ols-demo and empties the starter; teardown deletes the Perses project (skills/crc-ols-demo/scripts/demo.sh)
+
+## 2026-12-07 20:38
+- Custom NetObserv health alert from a user namespace; app + network alerts in one incident (crc-incident-demo v1.1) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-07 20:37
+- Custom NetObserv health alert from a user namespace; app + network alerts in one incident (crc-incident-demo v1.1) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 20:36
+- v1.1.0: four showcases; spec S12-S14 (traces, Perses, network health alert), prereqs, measured timings, tests T12-T14, troubleshooting (skills/crc-incident-demo/SKILL.md)
+
+## 2026-12-07 20:35
+- v1.1.0: cards restructured around the four showcases (metrics/logs/traces/incident, Troubleshooting Panel, Network Traffic, Network Health) with measured timings (skills/crc-incident-demo/references/talk-track.md)
+
+## 2026-12-07 20:34
+- remove transient py_compile cache (skills/crc-incident-demo/scripts/__pycache__)
+
+## 2026-12-07 20:27
+- v1.1.0: network check = SYN-only outnumber ACK over 2 min (healthy baseline has some SYN-only) (skills/crc-incident-demo/scripts/evidence.py)
+
+## 2026-12-07 20:26
+- v1.1.0: evidence for logs, Tempo error traces, SYN-only flows, Network Health alert (rules API netobserv=true), korrel8r log+trace+netflow (skills/crc-incident-demo/scripts/evidence.py)
+
+## 2026-12-07 20:25
+- remove transient py_compile cache (skills/crc-incident-demo/scripts/app/__pycache__)
+
+## 2026-12-07 20:23
+- v1.1.0: network health alert (netobserv=true), OTLP env + otlp.py, PersesDashboard, 3-alert incident state, prep checks (Perses, tracing, Loki+Metrics filters), evidence port-forwards, console links (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 20:21
+- v1.1.0: startup span (ERROR on bad DATABASE_URL, flushed before exit), SERVER + DB spans, trace_id in ERROR line (skills/crc-incident-demo/scripts/app/backend.py)
+
+## 2026-12-07 20:20
+- v1.1.0: CLIENT spans + traceparent, trace_id in ERROR lines, latency histogram (skills/crc-incident-demo/scripts/app/frontend.py)
+- v1.1.0: stdlib OTLP/HTTP JSON span exporter (traces showcase) (skills/crc-incident-demo/scripts/app/otlp.py)
+
+## 2026-12-07 18:33
+- Metrics target flow filter: filters-prom stage, measured Thanos scope (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 18:29
+- v2.2.0: document FLOW_TARGETS (Loki/Metrics), live-filter status/verify, metrics scope check, T12 (skills/crc-noo-config/SKILL.md)
+
+## 2026-12-07 18:27
+- v2.2.0: empty VPOD → korrel8r ❌; Loki scope only when Loki targeted; Thanos metrics flow scope check (skills/crc-noo-config/scripts/noo_verify.py)
+- v2.2.0: FLOW_TARGETS filter entries per target; status/verify report the live filter; verify no longer dies without a pod; Thanos metrics scope check (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 18:26
+- v2.2.0: FLOW_TARGETS (Loki|Metrics|Loki,Metrics) flow filter targets (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 16:47
+- verify: korrel8r pod namespace = listed namespace with most stored flows (--rank); log-only goose-loggen has none (skills/crc-noo-config/SKILL.md)
+- verify: korrel8r pod namespace = listed namespace with most stored flows (--rank); log-only goose-loggen has none (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 16:46
+- verify: korrel8r pod namespace = listed namespace with most stored flows (--rank); log-only goose-loggen has none (skills/crc-noo-config/scripts/noo_verify.py)
+
+## 2026-12-07 16:35
+- NetObservNoFlows counts pre-filter ingest (corrected) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+- Limiting stored flows: processor.filters vs slicesConfig vs flowFilter, measured (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 16:34
+- S1/prereq/troubleshooting: Loki flow filter check (skills/crc-incident-demo/SKILL.md)
+- prep: fail when a Loki flow filter drops incident-demo (skills/crc-incident-demo/scripts/demo.sh)
+
+## 2026-12-07 16:33
+- S9/Rule 7/T10-T11: FLOW_NAMESPACES flow filter (skills/crc-noo-config/SKILL.md)
+- flow filter scope report (FLOW_NS) (skills/crc-noo-config/scripts/noo_verify.py)
+
+## 2026-12-07 16:32
+- FLOW_NAMESPACES Loki flow filter (processor.filters), VERIFY_NS default from the list (skills/crc-noo-config/scripts/setup.sh)
+
+## 2026-12-07 16:14
+- crc-incident-demo SKILL.md: version row 1.0.2 (skills/crc-incident-demo/SKILL.md)
+- crc-ols-demo SKILL.md: version row 1.0.1 (skills/crc-ols-demo/SKILL.md)
+
+## 2026-12-07 16:13
+- uiplugins: console path Observe → Alerting → Incidents (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+
+## 2026-12-07 16:12
+- incident-detection: Incidents is a tab under Observe → Alerting (plugin manifest) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+- crc-coo-config SKILL.md: console path Observe → Alerting → Incidents (Incidents tab) (skills/crc-coo-config/SKILL.md)
+- crc-ols-demo SKILL.md: console path Observe → Alerting → Incidents (skills/crc-ols-demo/SKILL.md)
+- crc-incident-demo SKILL.md: console path Observe → Alerting → Incidents (skills/crc-incident-demo/SKILL.md)
+- crc-coo-config setup.sh: console path Observe → Alerting → Incidents (skills/crc-coo-config/scripts/setup.sh)
+- crc-ols-demo talk-track: console path Observe → Alerting → Incidents (skills/crc-ols-demo/references/talk-track.md)
+- crc-incident-demo talk-track: console path Observe → Alerting → Incidents (skills/crc-incident-demo/references/talk-track.md)
+
+## 2026-12-07 16:11
+- crc-incident-demo: console path Observe → Alerting → Incidents (skills/crc-incident-demo/scripts/demo.sh)
+
 ## 2026-12-07 15:32
 - pre-push allowlist: crc-* runtime credential variables, localhost port-forward URLs, demo DATABASE_URL (.pre-push-allowlist)
 

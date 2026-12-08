@@ -2,6 +2,31 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-07 22:29
+- lightspeed-dashboards: confirmed an API-created empty dashboard makes Add to dashboard appear (crc-ols-demo v1.1.0 cycle) (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+
+## 2026-12-07 22:12
+- lightspeed-dashboards: Add to dashboard measured 2026-12-08 (needs an existing dashboard; saves via the Perses API, not CRs; Perses projects outlive namespaces; API commands) (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
+
+## 2026-12-07 20:38
+- Custom NetObserv health alert from a user namespace; app + network alerts in one incident (crc-incident-demo v1.1) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
+## 2026-12-07 20:37
+- Custom NetObserv health alert from a user namespace; app + network alerts in one incident (crc-incident-demo v1.1) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 18:33
+- Metrics target flow filter: filters-prom stage, measured Thanos scope (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 16:35
+- NetObservNoFlows counts pre-filter ingest (corrected) (knowledge/coo-ocp5-observability/coo/network-observability.md)
+- Limiting stored flows: processor.filters vs slicesConfig vs flowFilter, measured (knowledge/coo-ocp5-observability/coo/network-observability.md)
+
+## 2026-12-07 16:13
+- uiplugins: console path Observe → Alerting → Incidents (knowledge/coo-ocp5-observability/coo/uiplugins.md)
+
+## 2026-12-07 16:12
+- incident-detection: Incidents is a tab under Observe → Alerting (plugin manifest) (knowledge/coo-ocp5-observability/coo/incident-detection.md)
+
 ## 2026-12-07 15:29
 - network-observability: two-LokiStack auto-detect pitfall (crc-coo-config v2.2.7) (knowledge/coo-ocp5-observability/coo/network-observability.md)
 
