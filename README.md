@@ -231,13 +231,13 @@ Skills cover topics like:
 | **Knowledge Mgmt** | OKF bundle creation, indexing, harvesting, generation, KGM lifecycle (`goose-kgm`) |
 | **Model Serving** | Hosted model lifecycle (deploy, start, stop, test on NVIDIA GPUs via Podman), platform report (specs, accelerator, model recommendations by VRAM tier), Skupper model provider (remote GPU exposure via VAN) |
 | **Diagramming** | Architecture/workflow/sequence/data-flow diagrams (`agentfs-archify`), draw.io integration (`goose-nextai-drawio`), BPMN lint for `.bpmn`/`.drawio` (`bpmn-lint`) |
-| **Desktop/System** | Hermes desktop fixes, Fedora window list, desktop WMClass fixes, DNS cache, NetworkManager boot delays, Goose CLI/desktop fixes, Obsidian Snap fix |
+| **Desktop/System** | Hermes desktop fixes, Fedora window list, desktop WMClass fixes, DNS cache, NetworkManager boot delays, zram swap sizing (`fedora-zram-config`), Goose CLI/desktop fixes, Obsidian Snap fix |
 | **Shell Tooling** | Bash tab-completion generation (`bash-completion-gen`) |
 | **Spec Authoring** | Spec-kit setup and configuration (`spec-kit-setup`) |
 | **Evaluation** | AgentFS workspace eval (`agentfs-eval`), individual skill eval (`skill-eval`), QOO schemas (`schemas/quality.yaml`, `observable.yaml`, `operable.yaml`, adapted variants for AGENTS.md) |
 | **Data Services** | Apache Fuseki triplestore lifecycle (`agentflow-fuseki`) |
 
-The library currently contains **71 skills** across these categories.
+The library currently contains **72 skills** across these categories.
 See [`skills/index.md`](skills/index.md) for the full catalog.
 
 #### SKILL.md Frontmatter
@@ -311,6 +311,7 @@ Current bundles:
 - **OpenShift Lightspeed Agentic Runs** — AgenticRun lifecycle, approval/deny/revise semantics, CVO update advisories, alerts adapter, sandbox, token cost, demo troubleshooting
 - **COO Observability on OCP 5** — Cluster Observability Operator 1.5 on OpenShift 5.0 / CRC: UIPlugins, Incident Detection, korrel8r and cluster-health MCP servers with Lightspeed 2.0, Loki/Tempo/MCG backends
 - **BPMN Flow Semantics** — BPMN 2.0.2 token/data semantics, gateway fork/join (fan-out, blocking, combine), condition placement, task 1-in/1-out, boundary events, event-based gateway, event-as-state pattern
+- **CRC Host Memory & zram** — Host-side memory for a large CRC VM next to desktop apps on Fedora: zram fundamentals, sizing (`ram / 2` zstd), swappiness/tuned, reconfiguration gotchas, A/B test method
 
 See [`knowledge/index.md`](knowledge/index.md) for the full catalog.
 

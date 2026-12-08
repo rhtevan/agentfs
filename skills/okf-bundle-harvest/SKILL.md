@@ -6,7 +6,7 @@ argument-hint: "Optionally specify project paths: 'harvest from ~/projects/foo a
 compatibility: "Requires AgentFS setup (agentfs-setup skill) with MEMORY.md files"
 metadata:
   author: agentfs
-  version: "7.4.0"
+  version: "7.4.1"
   model-tier: T3
   tags: [agentfs, okf, knowledge, memory, distillation, graduation]
 user-invocable: true
@@ -52,7 +52,8 @@ Execute each step in order and verify before proceeding.
 ## Prerequisites
 
 - At least one project with AgentFS set up (`.agents/` directory)
-- MEMORY.md files with `§`-delimited entries
+- MEMORY.md files with entries — `§`-delimited records, or bullet/paragraph
+  blocks (template headings and HTML comments are not entries)
 - Write access to `~/.agents/knowledge/`
 - The `okf-bundle-setup` skill must be available (scripts reused)
 
@@ -94,7 +95,8 @@ bash ~/.agents/skills/okf-bundle-harvest/scripts/prune-memory.sh <memory-file> <
 ## Output Contract
 
 - Exit 0 from harvest-summary.sh → candidates identified
-- Exit 0 from prune-memory.sh → entries removed from memory
+- Exit 0 from prune-memory.sh → entries removed from memory; exit 1 → an entry
+  was not found or ambiguous (see Phase 7); exit 2 → file skipped
 - The generated bundle MUST include: index.md, concept files, log.md
 
 ---
@@ -132,7 +134,10 @@ For each valid project root, run the memory scanner:
 bash ~/.agents/skills/okf-bundle-gen/scripts/scan-memories.sh "$project/.agents"
 ```
 
-This outputs all `§`-delimited entries from:
+This outputs every entry as a numbered `[N] <text>` line (`§`-delimited
+records, or bullet/paragraph blocks when no `§` is present; multi-line
+entries are joined; HTML comments and template headings are never
+counted) from:
 
 | Source | Files |
 |--------|-------|
@@ -343,19 +348,34 @@ bash ~/.agents/skills/okf-bundle-harvest/scripts/prune-memory.sh \
   "<entry-content-to-remove>"
 ```
 
+Pass the entry text exactly as `scan-memories.sh` printed it after `[N]`,
+or any unique substring of it. Several entries for the same file may be
+passed in one call.
+
 The prune script:
-1. Reads the MEMORY.md file
-2. Finds the `§`-delimited entry matching the content
-3. Removes it (including the `§` delimiter)
-4. Writes the file back
-5. Reports what was removed
+1. Reads the MEMORY.md file and splits it into entries with the same
+   rules as `scan-memories.sh`: `§`-delimited records when a `§` exists
+   outside comments, otherwise bullet (`-`/`*`) or paragraph blocks
+   with their continuation lines
+2. Finds the single entry containing the content (whitespace-insensitive)
+3. Removes the whole entry — the `§` record including its delimiter, or
+   the bullet/paragraph including its wrapped lines
+4. Writes a timestamped backup (`MEMORY.md.bak.<epoch>`) and the file,
+   only when at least one entry was removed
+5. Prints `PRUNED:`, `NOT FOUND:` or `AMBIGUOUS:` per entry
+
+| Exit | Meaning | Agent action |
+|------|---------|--------------|
+| 0 | All requested entries removed | Continue |
+| 1 | An entry was `NOT FOUND` or `AMBIGUOUS` (others may be removed) | Re-run with the exact `[N]` text or a longer unique substring; if still not found, report it and leave it |
+| 2 | Usage error, file missing, or file read-only | Skip pruning for that file and warn |
 
 **Safety rules:**
 
 - Only remove entries that were actually graduated (written to knowledge)
-- Never remove ALL entries — if a MEMORY.md would become empty, leave
-  it with just the file header or a note
-- Create a backup before modifying: `cp MEMORY.md MEMORY.md.bak.<timestamp>`
+- The file title, `##` headings, HTML template comments and any text
+  before the first `§` are never removed, so a fully pruned MEMORY.md
+  keeps its header
 - If a project root is read-only, skip pruning for that project and warn
 
 ### Phase 8 — Update indexes and logs
@@ -456,10 +476,11 @@ Given two projects with these MEMORY.md entries:
 § eBPF programs need CAP_BPF capability on kernel ≥5.8
 ```
 
-**Project B** (`.agents/memories/MEMORY.md`):
+**Project B** (`.agents/memories/MEMORY.md`, bullet format — parsed the same way):
 ```
-§ Pin Go version in go.mod AND Makefile — learned this the hard way
-§ NetworkPolicy CRDs must be applied before deploying pods
+## 2026-07-08 — CI and networking
+- Pin Go version in go.mod AND Makefile — learned this the hard way
+- NetworkPolicy CRDs must be applied before deploying pods
 ```
 
 **Harvest result:**

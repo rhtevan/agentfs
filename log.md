@@ -2,6 +2,73 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-08 17:14
+- pre-push-allowlist: crc-vm entry also covers allowlist self-text and trace-label rename log/CHANGELOG lines (.pre-push-allowlist)
+
+## 2026-12-08 17:13
+- pre-push-allowlist: crc-vm-memory-behavior concept slug; systemd name@instance.service unit names (accepted 2026-12-08) (.pre-push-allowlist)
+- README: 72 skills; Desktop/System row adds zram swap sizing; bundle list adds CRC Host Memory & zram (README.md)
+
+## 2026-12-08 17:12
+- fedora-zram-config: trace label crc-vm → crc (avoid SSH-alias scan match) (skills/fedora-zram-config/scripts/status.sh)
+
+## 2026-12-08 16:52
+- skill-harvest: Phase 7 backup line applied (skills/skill-harvest/SKILL.md)
+
+## 2026-12-08 16:51
+- skill-harvest: drop manual cp backup in Phase 7 — prune-memory.sh (okf-bundle-harvest 7.4.1) backs up on change (skills/skill-harvest/SKILL.md)
+
+## 2026-12-08 16:40
+- okf-bundle-harvest: example scenario shows bullet-format MEMORY.md (skills/okf-bundle-harvest/SKILL.md)
+
+## 2026-12-08 16:39
+- okf-bundle-harvest: prose supports bullet/paragraph memory entries; Phase 7 documents block-aware prune, exit-code table, header protection; example shows bullet format (skills/okf-bundle-harvest/SKILL.md)
+- okf-bundle-harvest: prune-memory.sh collapses blank lines only at the removal seam (skills/okf-bundle-harvest/scripts/prune-memory.sh)
+
+## 2026-12-08 16:38
+- okf-bundle-harvest: prune-memory.sh block-aware removal (same entry rules as scan-memories.sh): comments/headings/§ preamble protected, wrapped bullets removed whole, unique match required, multiple entries per call, backup only on change (skills/okf-bundle-harvest/scripts/prune-memory.sh)
+
+## 2026-12-08 16:35
+- crc-install: Overview version synced to frontmatter (was stale 1.0.0) (skills/crc-install/SKILL.md)
+- okf-bundle-gen: Phase 1c prose matches new scan-memories.sh entry rules and skip condition (skills/okf-bundle-gen/SKILL.md)
+- okf-bundle-gen: scan-memories.sh no longer counts template headings/HTML comments as entries; § records or bullet/paragraph blocks; multi-line entries joined; 'Files with entries' summary (skills/okf-bundle-gen/scripts/scan-memories.sh)
+
+## 2026-12-08 16:25
+- crc-install: swap-during-start row points to fedora-zram-config (zram sizing) before lowering crc.json memory; add follow-up (skills/crc-install/SKILL.md)
+- fedora-zram-config: Skill Check fixes (status.sh) — exact algorithm token match, header comments defer interface to SKILL.md, no raw arg in trace (skills/fedora-zram-config/scripts/status.sh)
+
+## 2026-12-08 16:24
+- fedora-zram-config: Skill Check fixes (setup.sh) — exact algorithm token match, header comments defer interface to SKILL.md, no raw arg in trace (skills/fedora-zram-config/scripts/setup.sh)
+
+## 2026-12-08 16:23
+- skill-gen: QOO scores (quality + observable) — SDM_UNAVAILABLE (skills/fedora-zram-config/scores.yaml)
+- fedora-zram-config: SKILL.md — status, dry-run, apply/revert via config+reboot (skills/fedora-zram-config/SKILL.md)
+
+## 2026-12-08 16:22
+- fedora-zram-config: status.sh drop-in listing without ls|xargs (SC2011) (skills/fedora-zram-config/scripts/status.sh)
+
+## 2026-12-08 16:21
+- fedora-zram-config: setup.sh converge/revert zram-generator.conf with dry-run gate and exit-3 privilege gate (skills/fedora-zram-config/scripts/setup.sh)
+
+## 2026-12-08 16:20
+- fedora-zram-config: read-only status report with deterministic sizing suggestion (skills/fedora-zram-config/scripts/status.sh)
+
+## 2026-12-08 16:19
+- crc-host-memory-zram: session index with 7 concepts (knowledge/crc-host-memory-zram/index.md)
+
+## 2026-12-08 16:17
+- crc-host-memory-zram: concept memory-ab-test-method (knowledge/crc-host-memory-zram/memory-ab-test-method.md)
+- crc-host-memory-zram: concept zram-reconfig-gotchas (knowledge/crc-host-memory-zram/zram-reconfig-gotchas.md)
+
+## 2026-12-08 16:15
+- crc-host-memory-zram: concept swappiness-and-tuned (knowledge/crc-host-memory-zram/swappiness-and-tuned.md)
+- crc-host-memory-zram: concept zram-sizing-for-vm-hosts (knowledge/crc-host-memory-zram/zram-sizing-for-vm-hosts.md)
+- crc-host-memory-zram: concept crc-vm-memory-behavior (knowledge/crc-host-memory-zram/crc-vm-memory-behavior.md)
+
+## 2026-12-08 16:14
+- crc-host-memory-zram: concept visible-vs-installed-ram (knowledge/crc-host-memory-zram/visible-vs-installed-ram.md)
+- crc-host-memory-zram: concept zram-swap-fundamentals (knowledge/crc-host-memory-zram/zram-swap-fundamentals.md)
+
 ## 2026-12-07 22:33
 - pre-push allowlist: runtime bearer-token curl examples and localhost port-forward URLs also accepted in knowledge/coo-ocp5-observability (.pre-push-allowlist)
 

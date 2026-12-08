@@ -102,3 +102,15 @@
 - `orders@db.incident-demo.svc` in crc-incident-demo: the user@host part
   of the demo's fake `postgres://` DATABASE_URL (a cluster-internal
   Service name), not an email address. Accepted by the user 2026-12-07.
+- The substring `crc-vm` inside the concept slug `crc-vm-memory-behavior`
+  of the `knowledge/crc-host-memory-zram` bundle (file name, Related links,
+  index entries, log.md lines). It is a document name, not the `crc-vm`
+  SSH host alias. Also covers prose that merely names the alias: this
+  allowlist's own entry text, and log.md / CHANGELOG.md lines recording
+  the fedora-zram-config trace-label rename (old label `crc-vm`). A line
+  that uses `crc-vm` as a connection target (ssh, scp, HOST field) is
+  still a finding. Accepted by the user 2026-12-08.
+- systemd template unit instance names of the form `name@instance.service`
+  (e.g. `systemd-zram-setup@zram0.service`) in fedora-zram-config and the
+  `knowledge/crc-host-memory-zram` bundle. They match the email regex but
+  are unit names, not addresses. Accepted by the user 2026-12-08.

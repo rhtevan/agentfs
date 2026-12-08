@@ -1,9 +1,14 @@
 # Skills Index
 
-> 71 skills | Sorted by reverse chronological order (newest first).
+> 72 skills | Sorted by reverse chronological order (newest first).
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [fedora-zram-config](./fedora-zram-config/SKILL.md) | fedora, zram, swap, memory, systemd, crc | zram status, configure zram, size zram, revert zram, zram swap full | 2026-12-08 17:12 |
+| [skill-harvest](./skill-harvest/SKILL.md) | agentfs, skills, memory, procedural, graduation, harvest | harvest skills, harvest procedures, graduate skills | 2026-12-08 16:52 |
+| [okf-bundle-harvest](./okf-bundle-harvest/SKILL.md) | agentfs, okf, knowledge, memory, distillation, graduation | harvest knowledge, harvest concepts, graduate knowledge | 2026-12-08 16:40 |
+| [crc-install](./crc-install/SKILL.md) | crc, openshift-local, install, upgrade, libvirt, ssh, vm-access | install crc, upgrade crc, uninstall crc, crc install status, log into crc vm | 2026-12-08 16:35 |
+| [okf-bundle-gen](./okf-bundle-gen/SKILL.md) | agentfs, okf, knowledge, generation, session | generate knowledge bundle, create knowledge bundle, okf generate | 2026-12-08 16:35 |
 | [crc-ols-demo](./crc-ols-demo/SKILL.md) | openshift, crc, lightspeed, ols, mcp, incident-detection, korrel8r, perses, dashboards, demo | prep ols demo, trigger ols demo, act2 ols demo, dashboard check ols demo, fix ols demo, rehearse ols demo, ols demo status, reset ols demo, teardown ols demo, walk ols demo, continue ols demo | 2026-12-07 22:29 |
 | [crc-incident-demo](./crc-incident-demo/SKILL.md) | openshift, crc, coo, incident-detection, troubleshooting-panel, korrel8r, netobserv, network-health, tempo, perses, demo | prep incident demo, trigger incident demo, fix incident demo, incident demo status, incident demo evidence, reset incident demo, teardown incident demo, walk incident demo, continue incident demo | 2026-12-07 22:11 |
 | [crc-noo-config](./crc-noo-config/SKILL.md) | openshift, crc, networking, observability, operator, ebpf, netobserv, lokistack, korrel8r | install noo, configure noo, network observability, noo status, verify noo | 2026-12-07 18:33 |
@@ -47,12 +52,9 @@
 | [hermes-litellm-provider](./hermes-litellm-provider/SKILL.md) | hermes, litellm, custom-provider, configuration | configure hermes litellm, hermes litellm provider | 2026-11-24 13:23 |
 | [litellm-proxy-status](./litellm-proxy-status/SKILL.md) | litellm, proxy, status, health, systemd | litellm status, check litellm, litellm health, litellm model list, litellm default model | 2026-11-24 13:23 |
 | [ocp-containerfile](./ocp-containerfile/SKILL.md) | openshift, containerfile, container-image, security, scc, ubi, audit | audit containerfile, generate containerfile, openshift container image, containerfile best practices, ocp containerfile | 2026-11-24 13:23 |
-| [okf-bundle-gen](./okf-bundle-gen/SKILL.md) | agentfs, okf, knowledge, generation, session | generate knowledge bundle, create knowledge bundle, okf generate | 2026-11-24 13:23 |
-| [okf-bundle-harvest](./okf-bundle-harvest/SKILL.md) | agentfs, okf, knowledge, memory, distillation, graduation | harvest knowledge, harvest concepts, graduate knowledge | 2026-11-24 13:23 |
 | [skill-eval](./skill-eval/SKILL.md) | agentfs, skills, evaluation, quality, audit, qoo, operable | check skill, eval skill, audit skill quality, check all skills, skill evaluation, assess skill | 2026-11-24 13:23 |
 | [skill-gen](./skill-gen/SKILL.md) | agentfs, skills, creation, scaffolding, evaluation | create skill, new skill, score skill, advanced skill | 2026-11-24 13:23 |
 | [spec-kit-setup](./spec-kit-setup/SKILL.md) | speckit, specify, cli, setup, installation | install spec-kit, setup specify, upgrade spec-kit | 2026-11-24 13:23 |
-| [crc-install](./crc-install/SKILL.md) | crc, openshift-local, install, upgrade, libvirt, ssh, vm-access | install crc, upgrade crc, uninstall crc, crc install status, log into crc vm | 2026-11-23 16:10 |
 | [crc-cmd](./crc-cmd/SKILL.md) | openshift, crc, wrapper, shell | install crcstart, install crcstop, crc wrapper | 2026-11-23 15:17 |
 | [hermes-install](./hermes-install/SKILL.md) | hermes, install, bootstrap, agent | install hermes, hermes install status | 2026-11-22 21:53 |
 | [hermes-desktop-fixes](./hermes-desktop-fixes/SKILL.md) | hermes, desktop, electron, fix, wayland | fix hermes desktop, hermes desktop health | 2026-11-22 21:26 |
@@ -72,7 +74,6 @@
 | [goose-skupper-provider](./goose-skupper-provider/SKILL.md) | goose, provider, skupper, van, granite, vllm, custom-provider, rhel-ai, rhtevan-work | setup goose skupper provider, teardown skupper provider, recreate skupper provider, test skupper provider, check skupper provider | 2026-11-19 16:53 |
 | [hermes-headroom-provider](./hermes-headroom-provider/SKILL.md) | hermes, headroom, proxy, provider, llm | configure hermes headroom, hermes headroom provider | 2026-11-19 16:53 |
 | [okf-bundle-setup](./okf-bundle-setup/SKILL.md) | agentfs, okf, knowledge, scaffolding, setup | setup knowledge bundle, scaffold knowledge bundle, okf setup | 2026-11-19 16:53 |
-| [skill-harvest](./skill-harvest/SKILL.md) | agentfs, skills, memory, procedural, graduation, harvest | harvest skills, harvest procedures, graduate skills | 2026-11-19 16:53 |
 | [skill-index](./skill-index/SKILL.md) | agentfs, skills, index, discovery | refresh skill index, index skills, regenerate skill index | 2026-11-19 16:53 |
 | [skill-merge](./skill-merge/SKILL.md) | agentfs, skills, merge, project, user | merge skills, copy skills to user, promote skills | 2026-11-19 16:53 |
 

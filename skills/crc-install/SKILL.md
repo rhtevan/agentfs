@@ -6,7 +6,7 @@ argument-hint: "install crc [--version X.Y.Z] | upgrade crc [--version X.Y.Z] | 
 compatibility: "Linux amd64 (Fedora tested), libvirt/KVM (qemu:///system), bash, curl, python3, sha256sum, xz"
 metadata:
   author: agentfs
-  version: "1.0.2"
+  version: "1.0.3"
   model-tier: T2
   tags: [crc, openshift-local, install, upgrade, libvirt, ssh, vm-access]
 user-invocable: true
@@ -29,12 +29,12 @@ Cluster tuning and operators come after this skill.
 
 | Property | Value |
 |----------|-------|
-| **Version** | 1.0.0 |
+| **Version** | 1.0.3 |
 | **Trigger** | `install crc`, `upgrade crc`, `uninstall crc`, `crc install status`, `log into crc vm` |
 | **Default version** | latest on the mirror (2.65.0 = OpenShift 5.0.0 when written); `--version` pins one |
 | **Source** | `https://mirror.openshift.com/pub/openshift-v4/clients/crc/<ver>/` (`release-info.json`, `sha256sum.txt`, `crc-linux-amd64.tar.xz`) |
 | **Dependencies** | `crc-cmd` (crcstart/crcstop), libvirt group membership, `~/.crc/crc.json` + pull secret |
-| **Follow-ups** | `crc-status`, `crc-post-setup-config`, operator skills, `skupper-model-provider` (CRC site) |
+| **Follow-ups** | `crc-status`, `crc-post-setup-config`, `fedora-zram-config` (host swap for large VMs), operator skills, `skupper-model-provider` (CRC site) |
 
 ## Specification
 
@@ -178,7 +178,7 @@ The full upgrade path (S4/S5 with a live cluster) can be tested only when a newe
 | `sha256 mismatch` | Corrupt or partial download | Re-run; nothing was installed |
 | `crcstart exceeded …s` | Slow first start / operators settling | `crc status`; `tail ~/.crc/crc.log`; re-run Step 3 (RESUME) |
 | `OpenShift X running, want Y` | Cluster created by another crc version | `status.sh` (Bundle lines); re-run as UPGRADE with `--confirm-delete` after Gate A |
-| Host swaps during start | crc.json memory too high for the host | User lowers `memory` in crc.json; re-run |
+| Host swaps during start (swap 100% full, refault storm) | Host zram too small for VM overflow (Fedora default cap 8 GiB) | Size zram with `fedora-zram-config` first (`ram / 2` zstd + reboot); lower `memory` in crc.json only if VM + host apps still exceed RAM + zram |
 | `oc whoami failed` | kubeconfig not set | `eval $(crc oc-env); oc login -u kubeadmin https://api.crc.testing:6443` |
 
 ## Gotchas

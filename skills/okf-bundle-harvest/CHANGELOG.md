@@ -3,6 +3,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-08 16:40 | v7.4.1 — okf-bundle-harvest: prune-memory.sh block-aware removal (same entry rules as scan-memories.sh): comments/headings/§ preamble protected, wrapped bullets removed whole, unique match required, multiple entries per call, backup only on change; okf-bundle-harvest: prune-memory.sh collapses blank lines only at the removal seam; okf-bundle-harvest: prose supports bullet/paragraph memory entries; Phase 7 documents block-aware prune, exit-code table, header protection; example shows bullet format; okf-bundle-harvest: example scenario shows bullet-format MEMORY.md |
 | 2026-11-16 19:44 | v7.4.0 — Version history corrected: 2026-11-09 v2.1.0 relabeled v7.4.0 (keeps the committed 7.x line); metadata.version 2.1.0→7.4.0 |
 | 2026-11-09 11:46 | v7.4.0 — Replaced Usage section with Workflow CNL Steps 1-3 (scan/generate/prune) and Output Contract (recorded as v2.1.0, corrected 2026-11-16) |
 | 2026-11-08 22:51 | v7.3.0 — Add Rules + trace; Add trace-lib.sh; Add trace-lib.sh |

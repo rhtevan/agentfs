@@ -3,6 +3,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-08 16:35 | v3.4.1 — okf-bundle-gen: scan-memories.sh no longer counts template headings/HTML comments as entries; § records or bullet/paragraph blocks; multi-line entries joined; 'Files with entries' summary; okf-bundle-gen: Phase 1c prose matches new scan-memories.sh entry rules and skip condition |
 | 2026-11-16 19:39 | v3.4.0 — Version history corrected: 2026-11-09 v2.1.0→v3.4.0 (per-script version mislabel); metadata.version 2.1.0→3.4.0 |
 | 2026-11-09 11:14 | v3.4.0 — Added Workflow section with 3 CNL Steps (scan concepts/scan memories/generate) and Output Contract (recorded as v2.1.0, corrected 2026-11-16) |
 | 2026-11-08 22:51 | v3.3.0 — Add Rules + trace; Add trace-lib.sh; Add trace-lib.sh |

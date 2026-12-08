@@ -6,7 +6,7 @@ argument-hint: "Optionally specify project paths: 'harvest skills from ~/project
 compatibility: "Requires AgentFS setup (agentfs-setup skill) with MEMORY.md files"
 metadata:
   author: agentfs
-  version: "7.2.0"
+  version: "7.2.1"
   model-tier: T4
   tags: [agentfs, skills, memory, procedural, graduation, harvest]
 user-invocable: true
@@ -363,7 +363,7 @@ bash ~/.agents/skills/okf-bundle-harvest/scripts/prune-memory.sh \
 
 - Only remove entries that were actually written as skills
 - Never remove ALL entries — leave the file header if it would be empty
-- Create a backup before modifying: `cp MEMORY.md MEMORY.md.bak.<timestamp>`
+- Do not copy a backup manually — `prune-memory.sh` writes `MEMORY.md.bak.<epoch>` itself when it changes the file
 - If a project root is read-only, skip pruning and warn
 - Entries routed to `okf-bundle-harvest` are NOT pruned by this skill
 

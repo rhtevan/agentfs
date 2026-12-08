@@ -3,7 +3,7 @@ name: okf-bundle-gen
 description: >
   generate knowledge bundle, create knowledge bundle, okf generate
 metadata:
-  version: "3.4.0"
+  version: "3.4.1"
   model-tier: T3
   tags: [agentfs, okf, knowledge, generation, session]
 ---
@@ -173,14 +173,17 @@ This scans both the default agent and any named profiles.
 bash ~/.agents/skills/okf-bundle-gen/scripts/scan-memories.sh ./.agents
 ```
 
-This outputs every `§`-delimited entry from:
+This outputs every entry (`§`-delimited records, or bullet/paragraph
+blocks when no `§` is present; HTML comments and template headings are
+never counted) from:
 
 | Source | Files |
 |--------|-------|
 | Default agent | `./.agents/memories/MEMORY.md`, `./.agents/memories/USER.md` |
 | Named profiles | `./.agents/profiles/*/memories/MEMORY.md`, `./.agents/profiles/*/memories/USER.md` |
 
-If no memory files exist or all are empty, skip Phase 1d and proceed
+If no memory files exist or the summary shows `Total entries found: 0`
+(template-only files report `(no entries — template/comments only)`), skip Phase 1d and proceed
 to Phase 2. The session-based knowledge extraction (Phase 1b) still
 runs independently.
 
