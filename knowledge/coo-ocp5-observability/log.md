@@ -2,6 +2,17 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-08 17:25
+- crc-baseline-alerts: duplicate silences expired (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
+## 2026-12-08 17:23
+- coo index: link crc-baseline-alerts (knowledge/coo-ocp5-observability/coo/index.md)
+- coo-ocp5-observability: CRC baseline alerts and etcd defrag on single node (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+- coo-ocp5-observability: CRC baseline alerts (who silences what, Alertmanager vs ALERTS triage) and measured etcd defrag on single node (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
+## 2026-12-08 17:22
+- coo-ocp5-observability: CRC baseline alerts (who silences what, Alertmanager vs ALERTS triage) and measured etcd defrag on single node (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
 ## 2026-12-07 22:29
 - lightspeed-dashboards: confirmed an API-created empty dashboard makes Add to dashboard appear (crc-ols-demo v1.1.0 cycle) (knowledge/coo-ocp5-observability/ai/lightspeed-dashboards.md)
 

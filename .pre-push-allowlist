@@ -98,7 +98,10 @@
   the workstation. Accepted by the user 2026-12-07. Also covers the same
   local port-forward URLs (e.g. Perses `https://localhost:19466/api/v1`)
   in the `knowledge/coo-ocp5-observability` bundle. Accepted by the user
-  2026-12-08.
+  2026-12-08. Also covers in-pod loopback endpoints in that bundle's
+  `oc exec` examples (e.g. `etcdctl --endpoints=https://localhost:2379`,
+  `amtool --alertmanager.url=http://localhost:9093`): they address the
+  container's own loopback, not a host. Accepted by the user 2026-12-08.
 - `orders@db.incident-demo.svc` in crc-incident-demo: the user@host part
   of the demo's fake `postgres://` DATABASE_URL (a cluster-internal
   Service name), not an email address. Accepted by the user 2026-12-07.

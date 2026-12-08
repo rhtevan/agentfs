@@ -2,6 +2,20 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-08 17:30
+- pre-push allowlist: in-pod loopback endpoints in coo-ocp5-observability oc exec examples (.pre-push-allowlist)
+
+## 2026-12-08 17:25
+- crc-baseline-alerts: duplicate silences expired (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
+## 2026-12-08 17:23
+- coo index: link crc-baseline-alerts (knowledge/coo-ocp5-observability/coo/index.md)
+- coo-ocp5-observability: CRC baseline alerts and etcd defrag on single node (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+- coo-ocp5-observability: CRC baseline alerts (who silences what, Alertmanager vs ALERTS triage) and measured etcd defrag on single node (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
+## 2026-12-08 17:22
+- coo-ocp5-observability: CRC baseline alerts (who silences what, Alertmanager vs ALERTS triage) and measured etcd defrag on single node (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
 ## 2026-12-08 17:14
 - pre-push-allowlist: crc-vm entry also covers allowlist self-text and trace-label rename log/CHANGELOG lines (.pre-push-allowlist)
 
