@@ -4,7 +4,7 @@ description: >
   install mcg, odf mcg standalone, object storage crc, noobaa
 user-invocable: true
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
   model-tier: T3
   tags: [openshift, crc, odf, mcg, noobaa, object-storage, s3, obc]
 ---
@@ -29,6 +29,7 @@ Verified on CRC 2.65.0 / OCP 5.0.0 with odf-operator v5.0.0-rhodf.
 | S5 | StorageCluster `ocs-storagecluster` has `multiCloudGateway.reconcileStrategy: standalone`; NooBaa, BackingStore(s), StorageCluster all `Ready` | `mcg` output |
 | S5a | NooBaa `spec.disableCoreHA: true` (one core pod) unless `MCG_CORE_HA=true` | `mcg --dry-run` shows `= NooBaa disableCoreHA=true` |
 | S5b | `mcg` creates an idempotent 1-year Alertmanager silence for `ODFNodeMTULessThan9000` (`createdBy: crc-odf-mcg-config`; jumbo frames are irrelevant on single-node CRC); `teardown` expires only its own silence | `mcg --dry-run` `= silence` line |
+| S5c | `mcg` replaces `ODFCorePodRestarted` (fires 24h after every VM boot) with `ODFCorePodCrashLooping` (same pods, `changes(restarts[1h]) > 2` for 10m): AlertRelabelConfig `odf-drop-core-pod-restarted` drops the original, AlertingRule `odf-core-pod-crashloop` adds the replacement, and a 1-year silence marks the original Silenced in the console; `teardown` removes all three | `mcg --dry-run` `= AlertRelabelConfig … + AlertingRule …` and `= silence ODFCorePodRestarted` lines |
 | S6 | `obc-test` proves S3 PUT/GET/LIST/DELETE through an OBC and leaves no namespace behind | `obc-test` output |
 | S7 | Every apply stage supports `--dry-run` with `DRY_RUN_RESULT=CONVERGED\|PENDING`; second runs are CONVERGED | dry-run after apply |
 | S8 | `teardown` refuses while any OBC exists or without `CONFIRM=yes`; deletes Retained PVs | `teardown --dry-run` |
@@ -157,6 +158,8 @@ The OBC creates a ConfigMap (`BUCKET_HOST=s3.openshift-storage.svc`,
 - `ODFNodeMTULessThan9000` (info) fires on CRC. The `mcg` stage silences it
   for 1 year. It stays in `cluster_health_components_map` with
   `silenced="true"`.
+- `ODFCorePodRestarted` counts **any** container restart in a 24h window. Each `crc start` restarts every pod (`ContainerStatusUnknown`, exit 137), so with daily restarts it fires all the time, once per matching pod (`odf-operator-controller-manager`, `ocs-metrics-exporter`; MCG-only has no rook-ceph pods). The `mcg` stage replaces it with `ODFCorePodCrashLooping`: a boot adds 1 restart per container, a crash loop adds many. The rule uses `changes()`, because `increase()` extrapolates and can read 2 restarts as > 2. Backtest over a day with 2 boots: peak 1. Trade-off: slow restarts (about 1 per hour or slower) no longer alert.
+- Use the fully qualified `alertingrules.monitoring.openshift.io` with `oc`. Loki also defines `AlertingRule`, and the bare short name resolves to `loki.grafana.com`.
 - OBC cleanup: delete the OBC and wait for its Secret before deleting the
   namespace. Deleting the namespace first races the provisioner and orphans
   `objectbucket.io/finalizer` on the Secret.
@@ -172,7 +175,7 @@ The OBC creates a ConfigMap (`BUCKET_HOST=s3.openshift-storage.svc`,
 | T2 | S2 | `setup.sh install --dry-run` after apply | OwnNamespace OperatorGroup `=`, `DRY_RUN_RESULT=CONVERGED` |
 | T3 | S3 | `setup.sh snapshot-capability` without `CONFIRM` (capability missing) | exit 1, capability unchanged |
 | T4 | S4 | `setup.sh mcg --dry-run` without snapshot CRDs | `!` line, no StorageCluster change |
-| T5 | S5, S5a, S5b | `setup.sh mcg --dry-run` after apply | `= NooBaa disableCoreHA=true`, `= silence ODFNodeMTULessThan9000`, `DRY_RUN_RESULT=CONVERGED` |
+| T5 | S5, S5a, S5b, S5c | `setup.sh mcg --dry-run` after apply | `= NooBaa disableCoreHA=true`, `= silence ODFNodeMTULessThan9000`, `= AlertRelabelConfig odf-drop-core-pod-restarted + AlertingRule odf-core-pod-crashloop …`, `= silence ODFCorePodRestarted`, `DRY_RUN_RESULT=CONVERGED` |
 | T6 | S6 | `setup.sh obc-test` | `✅ S3 round trip …`, `✅ OBC and test namespace deleted` |
 | T7 | S7 | every apply stage `--dry-run` after apply | `DRY_RUN_RESULT=CONVERGED` |
 | T8 | S8 | `setup.sh teardown` with an OBC present, or without `CONFIRM` | exit 1, nothing deleted |
@@ -200,6 +203,8 @@ The capability is irreversible, so they are not repeatable on this CRC.
 | `noobaa-core-1` 0/1 Ready; `KubeStatefulSetReplicasMismatch` | The core-HA standby never opens port 8080 | `mcg` sets `disableCoreHA: true` (default) |
 | `PodDisruptionBudgetAtLimit` for `noobaa-db-pg-cluster-primary` | CNPG design (minAvailable 1, one primary) | noobaa-operator silences it itself |
 | `ODFNodeMTULessThan9000` firing | Jumbo frames check on single-node CRC | `mcg` silences it; re-run `mcg` |
+| `ODFCorePodRestarted` firing (one per pod) after every `crc start` | The rule counts any restart in 24h; a VM boot restarts every pod | `mcg` replaces it with `ODFCorePodCrashLooping`; re-run `mcg` |
+| `ODFCorePodCrashLooping` firing | An ODF core pod restarted more than 2 times in 1h (a real crash loop) | `oc logs -n openshift-storage <pod> --previous`; check events |
 | `curl --aws-sigv4` gets HTTP 403 | UBI9 curl 7.76.1 omits `x-amz-content-sha256` | Use `scripts/s3probe.py` |
 | Namespace stuck `Terminating`; Secret has `objectbucket.io/finalizer` | The namespace was deleted before its OBC | Delete the OBC first and wait for its Secret. Remove the finalizer only with user approval |
 

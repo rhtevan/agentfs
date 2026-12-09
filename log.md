@@ -2,6 +2,31 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-08 22:10
+- SKILL.md: S5c ODFCorePodRestarted → ODFCorePodCrashLooping; Notes (daily-restart behaviour, changes vs increase, Loki AlertingRule short-name clash); T5; Troubleshooting rows (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-08 22:09
+- setup.sh: teardown uses fully qualified alertingrules.monitoring.openshift.io (bare 'alertingrule' resolves to loki.grafana.com) (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-08 22:04
+- setup.sh: mcg (dry-run + apply) runs ensure_restart_alert_tuning; teardown removes ARC/AlertingRule + own silence; trace version 1.3.0 (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-08 22:03
+- setup.sh: restart_alert_manifest (ARC drop + AlertingRule ODFCorePodCrashLooping changes[1h]>2 for 10m), ensure_/remove_restart_alert_tuning (oc diff dry-run) (skills/crc-odf-mcg-config/scripts/setup.sh)
+- setup.sh: RESTART_ALERT/ARC/RULE constants for ODFCorePodRestarted replacement (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-08 21:50
+- SKILL.md: document HighOverallControlPlaneMemory silence + AlertRelabelConfig (What It Configures, S5, Part 3, Verification, T5, Supporting Files) (skills/crc-post-setup-config/SKILL.md)
+- Part 3 --check reports each silence + the AlertRelabelConfig; apply runs oc apply alert-relabel-configs.yaml before silences (skills/crc-post-setup-config/scripts/setup.sh)
+
+## 2026-12-08 21:49
+- Add ARC name + SILENCED_ALERTS list (AlertmanagerReceiversNotConfigured, HighOverallControlPlaneMemory) (skills/crc-post-setup-config/scripts/setup.sh)
+- Part 3: header + trace version 1.6.0; silenced() takes an alertname (skills/crc-post-setup-config/scripts/setup.sh)
+- Silence HighOverallControlPlaneMemory (1 year) alongside AlertmanagerReceiversNotConfigured (skills/crc-post-setup-config/silence-alerts.sh)
+
+## 2026-12-08 21:48
+- New AlertRelabelConfig manifest: drop HighOverallControlPlaneMemory on single-node CRC (skills/crc-post-setup-config/alert-relabel-configs.yaml)
+
 ## 2026-12-08 17:30
 - pre-push allowlist: in-pod loopback endpoints in coo-ocp5-observability oc exec examples (.pre-push-allowlist)
 

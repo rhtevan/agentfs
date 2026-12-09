@@ -39,10 +39,16 @@
 set -euo pipefail
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-odf-mcg-config" "1.2.0" 2>/dev/null || true
+trace_init "crc-odf-mcg-config" "1.3.0" 2>/dev/null || true
 SKILL_NAME="crc-odf-mcg-config"
 NOISE_ALERT="ODFNodeMTULessThan9000"
 NOISE_COMMENT="Jumbo frames (MTU 9000) are irrelevant on single-node CRC (crc-odf-mcg-config)"
+# ODFCorePodRestarted counts ANY restart in 24h, so every daily `crc start` keeps it
+# firing. Drop it and replace it with a crash-loop rule a single VM boot cannot trip.
+RESTART_ALERT="ODFCorePodRestarted"
+RESTART_COMMENT="Replaced by ODFCorePodCrashLooping: VM boots restart every pod on CRC (crc-odf-mcg-config)"
+RESTART_ARC="odf-drop-core-pod-restarted"
+RESTART_RULE="odf-core-pod-crashloop"
 
 NS="openshift-storage"
 PKG="odf-operator"
@@ -236,6 +242,78 @@ expire_silences() {  # alertname — only silences created by this skill
   done
 }
 
+# ── ODFCorePodRestarted → ODFCorePodCrashLooping (reboot-proof) ────────
+# A VM boot adds exactly 1 restart per container; a crash loop adds many.
+# changes() counts integer counter steps (increase() extrapolates and can
+# read 2 restarts as 2.0x > 2). Pod regex is copied from the ODF rule.
+restart_alert_manifest() {
+  cat <<EOF
+apiVersion: monitoring.openshift.io/v1
+kind: AlertRelabelConfig
+metadata:
+  name: $RESTART_ARC
+  namespace: openshift-monitoring
+  labels: {app.kubernetes.io/managed-by: $SKILL_NAME}
+spec:
+  configs:
+  - sourceLabels: [alertname]
+    regex: $RESTART_ALERT
+    action: Drop
+---
+apiVersion: monitoring.openshift.io/v1
+kind: AlertingRule
+metadata:
+  name: $RESTART_RULE
+  namespace: openshift-monitoring
+  labels: {app.kubernetes.io/managed-by: $SKILL_NAME}
+spec:
+  groups:
+  - name: odf-core-pod-crashloop.rules
+    rules:
+    - alert: ODFCorePodCrashLooping
+      expr: |
+        sum by (pod, namespace) (
+          changes(
+            kube_pod_container_status_restarts_total{
+              pod=~"rook-ceph-osd-.*|rook-ceph-mon-.*|rook-ceph-mgr-.*|odf-operator-.*|ocs-metrics-exporter-.*"
+            }[1h]
+          )
+        ) > 2
+      for: 10m
+      labels:
+        severity: warning
+        component: odf
+      annotations:
+        summary: ODF core pod is crash-looping
+        description: Pod {{ \$labels.pod }} in namespace {{ \$labels.namespace }} restarted {{ \$value | humanize }} times in the last hour. A VM boot adds only 1 restart, so this is a real crash loop.
+EOF
+}
+ensure_restart_alert_tuning() {
+  local rc=0 out
+  if $DRY; then
+    restart_alert_manifest | oc diff -f - >/dev/null 2>&1 || rc=$?
+    case $rc in
+      0) plan "= AlertRelabelConfig $RESTART_ARC + AlertingRule $RESTART_RULE ($RESTART_ALERT → ODFCorePodCrashLooping)" ;;
+      1) plan "~ AlertRelabelConfig $RESTART_ARC + AlertingRule $RESTART_RULE ($RESTART_ALERT → ODFCorePodCrashLooping)" ;;
+      *) plan "! oc diff failed (rc=$rc) for $RESTART_ARC / $RESTART_RULE" ;;
+    esac
+  else
+    out=$(restart_alert_manifest | oc apply -f - 2>&1) || die "restart alert tuning apply failed: $out"
+    sed 's/^/   ✅ /' <<<"$out"
+  fi
+  ensure_silence "$RESTART_ALERT" "$RESTART_COMMENT"
+}
+remove_restart_alert_tuning() {
+  local k n
+  # Fully qualified: Loki also defines an AlertingRule kind, and the bare short name resolves to loki.grafana.com.
+  for k in alertrelabelconfigs.monitoring.openshift.io/$RESTART_ARC alertingrules.monitoring.openshift.io/$RESTART_RULE; do
+    oc get "$k" -n openshift-monitoring >/dev/null 2>&1 || continue
+    if $DRY; then plan "- $k (openshift-monitoring)"; else
+      n=$(oc delete "$k" -n openshift-monitoring --ignore-not-found 2>&1) && echo "   ✅ $n"; fi
+  done
+  expire_silences "$RESTART_ALERT"
+}
+
 stage_mcg() {
   echo ""; echo "== mcg =="
   if $DRY; then
@@ -252,6 +330,7 @@ stage_mcg() {
       [[ "$(core_ha_disabled)" == "true" ]] && plan "= NooBaa disableCoreHA=true (single core)" || plan "~ NooBaa disableCoreHA=true (drop HA standby core)"
     fi
     ensure_silence "$NOISE_ALERT" "$NOISE_COMMENT"
+    ensure_restart_alert_tuning
     return
   fi
   oc get crd storageclusters.ocs.openshift.io >/dev/null 2>&1 || die "StorageCluster CRD missing — run 'install' first."
@@ -290,6 +369,7 @@ EOF
       || die "NooBaa not Ready after disableCoreHA."
   fi
   ensure_silence "$NOISE_ALERT" "$NOISE_COMMENT"
+  ensure_restart_alert_tuning
   trace_step 3 "mcg" 0 "" 2>/dev/null || true
 }
 
@@ -386,12 +466,14 @@ stage_teardown() {
     oc get ns "$NS" >/dev/null 2>&1 && plan "- namespace $NS"
     for v in $pvs; do plan "- PV $v (Retain)"; done
     expire_silences "$NOISE_ALERT"
+    remove_restart_alert_tuning
     echo "   (kept: CSISnapshot capability — cannot be disabled; ODF CRDs)"
     return
   fi
   [[ -z "$obcs" ]] || die "ObjectBucketClaims still exist: $obcs — remove their consumers first."
   [[ "${CONFIRM:-}" == "yes" ]] || die "teardown deletes MCG and all bucket data. Re-run with CONFIRM=yes after user approval."
   expire_silences "$NOISE_ALERT"
+  remove_restart_alert_tuning
   if oc get storagecluster "$SC_NAME" -n "$NS" >/dev/null 2>&1; then
     oc delete storagecluster "$SC_NAME" -n "$NS" --wait=true --timeout=600s || { mcg_diag; die "StorageCluster deletion stuck."; }
   fi

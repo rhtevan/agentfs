@@ -6,7 +6,8 @@
 #                  retention config (../apply-monitoring-config.sh), wait for rollout
 #   2 kubelet    — system-reserved MachineConfig (../apply-system-reserved.sh), then wait for the
 #                  MachineConfigPool (the MCD reboots the node itself)
-#   3 alerts     — dev-irrelevant silences (../silence-alerts.sh; needs Part 1)
+#   3 alerts     — dev-irrelevant silences (../silence-alerts.sh; needs Part 1) and
+#                  AlertRelabelConfig drops (../alert-relabel-configs.yaml)
 #   4 banner     — delete the "OpenShift Local … DON'T use it for production" console banner
 #
 # Usage: setup.sh [--part N] [--check|--dry-run]
@@ -18,12 +19,14 @@
 set -uo pipefail
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-post-setup-config" "1.5.2" 2>/dev/null || true
+trace_init "crc-post-setup-config" "1.6.0" 2>/dev/null || true
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PART=""; CHECK=false; FAIL=0; PENDING=0
 BANNER="security-notice"
 MC="99-z-crc-system-reserved-override"
+ARC="sno-drop-high-overall-cp-memory"
+SILENCED_ALERTS=(AlertmanagerReceiversNotConfigured HighOverallControlPlaneMemory)   # keep in sync with silence-alerts.sh
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -62,10 +65,11 @@ flag_on()       { crc config get enable-cluster-monitoring 2>/dev/null | grep -q
 retention_set() { oc get cm cluster-monitoring-config -n openshift-monitoring -o jsonpath='{.data.config\.yaml}' 2>/dev/null | grep -q 'retention: 24h'; }
 uwm_live()      { oc get cm cluster-monitoring-config -n openshift-monitoring -o jsonpath='{.data.config\.yaml}' 2>/dev/null | grep -qE '^enableUserWorkload:[[:space:]]*true'; }
 mc_set()        { oc get mc "$MC" >/dev/null 2>&1; }
-silenced()      {
+silenced()      {   # silenced <alertname>
   oc exec -n openshift-monitoring alertmanager-main-0 -c alertmanager -- curl -s 'http://localhost:9093/api/v2/silences' 2>/dev/null \
-    | python3 -c 'import json,sys; sys.exit(0 if any(s["status"]["state"]=="active" and any(m["name"]=="alertname" and m["value"]=="AlertmanagerReceiversNotConfigured" for m in s["matchers"]) for s in json.load(sys.stdin)) else 1)' 2>/dev/null
+    | python3 -c 'import json,sys; a=sys.argv[1]; sys.exit(0 if any(s["status"]["state"]=="active" and any(m["name"]=="alertname" and m["value"]==a for m in s["matchers"]) for s in json.load(sys.stdin)) else 1)' "$1" 2>/dev/null
 }
+arc_set()       { oc get alertrelabelconfig "$ARC" -n openshift-monitoring >/dev/null 2>&1; }
 banner_present() { oc get consolenotification "$BANNER" >/dev/null 2>&1; }
 
 # wait_mcp — the MCD applies a new MachineConfig by rebooting the node itself (verified on OCP 5.0).
@@ -145,12 +149,21 @@ run_part2() {
 
 run_part3() {
   echo; echo "=== Part 3: Silence Dev-Irrelevant Alerts ==="
+  local a out
   if $CHECK; then
-    silenced && state ok "AlertmanagerReceiversNotConfigured silenced" || state no "AlertmanagerReceiversNotConfigured not silenced (needs Part 1)"
+    for a in "${SILENCED_ALERTS[@]}"; do
+      silenced "$a" && state ok "$a silenced" || state no "$a not silenced (needs Part 1)"
+    done
+    arc_set && state ok "AlertRelabelConfig $ARC present" || state no "AlertRelabelConfig $ARC missing (drops HighOverallControlPlaneMemory)"
     return 0
   fi
   if ! oc get pod alertmanager-main-0 -n openshift-monitoring >/dev/null 2>&1; then
     echo "   ❌ alertmanager-main-0 not found — run Part 1 first"; FAIL=1; return 0
+  fi
+  if out=$(oc apply -f "$SKILL_DIR/alert-relabel-configs.yaml" 2>&1); then
+    echo "   ✅ $out"
+  else
+    echo "   ❌ AlertRelabelConfig apply failed: $out"; FAIL=1
   fi
   bash "$SKILL_DIR/silence-alerts.sh" | sed 's/^/   /' || { echo "   ❌ silence-alerts.sh failed"; FAIL=1; }
   trace_step 4 "silence_alerts" "$FAIL" "" 2>/dev/null || true

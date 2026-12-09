@@ -4,6 +4,8 @@
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [crc-odf-mcg-config](./crc-odf-mcg-config/SKILL.md) | openshift, crc, odf, mcg, noobaa, object-storage, s3, obc | install mcg, odf mcg standalone, object storage crc, noobaa | 2026-12-08 22:10 |
+| [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts | crc post setup, configure crc monitoring, crc tune | 2026-12-08 21:50 |
 | [fedora-zram-config](./fedora-zram-config/SKILL.md) | fedora, zram, swap, memory, systemd, crc | zram status, configure zram, size zram, revert zram, zram swap full | 2026-12-08 17:12 |
 | [skill-harvest](./skill-harvest/SKILL.md) | agentfs, skills, memory, procedural, graduation, harvest | harvest skills, harvest procedures, graduate skills | 2026-12-08 16:52 |
 | [okf-bundle-harvest](./okf-bundle-harvest/SKILL.md) | agentfs, okf, knowledge, memory, distillation, graduation | harvest knowledge, harvest concepts, graduate knowledge | 2026-12-08 16:40 |
@@ -15,10 +17,8 @@
 | [crc-coo-config](./crc-coo-config/SKILL.md) | openshift, crc, observability, operator, perses, uiplugin, korrel8r, incident-detection | install coo, configure coo, cluster observability | 2026-12-07 16:12 |
 | [crc-logging-config](./crc-logging-config/SKILL.md) | openshift, crc, logging, loki, lokistack, clusterlogforwarder, vector, observability | install logging, configure logging, lokistack crc, log forwarding, openshift logging | 2026-12-07 15:28 |
 | [bpmn-lint](./bpmn-lint/SKILL.md) | bpmn, drawio, lint, diagram, gateway, convention | lint bpmn, lint bpmn drawio | 2026-12-07 12:26 |
-| [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts | crc post setup, configure crc monitoring, crc tune | 2026-12-05 00:01 |
 | [crc-coo-ai](./crc-coo-ai/SKILL.md) | openshift, crc, coo, lightspeed, mcp, korrel8r, incident-detection, cluster-health-analyzer | configure coo ai, coo lightspeed mcp, incident mcp, korrel8r mcp, coo ai status | 2026-12-04 23:59 |
 | [crc-tracing-config](./crc-tracing-config/SKILL.md) | openshift, crc, tracing, tempo, tempomonolithic, opentelemetry, otel, observability | install tracing, configure tracing, tempo crc, opentelemetry collector, distributed tracing | 2026-12-04 23:43 |
-| [crc-odf-mcg-config](./crc-odf-mcg-config/SKILL.md) | openshift, crc, odf, mcg, noobaa, object-storage, s3, obc | install mcg, odf mcg standalone, object storage crc, noobaa | 2026-12-04 23:39 |
 | [crc-ols-agents-demo](./crc-ols-agents-demo/SKILL.md) | openshift, crc, lightspeed, agentic, demo, approval | prep agentic ols, trigger agentic ols, review agentic ols, approve agentic ols, revise agentic ols, deny agentic ols, agentic ols status, reset agentic ols, teardown agentic ols, walk agentic ols, continue agentic ols | 2026-12-03 20:21 |
 | [agentfs-eval](./agentfs-eval/SKILL.md) | agentfs, eval, maturity, guardrails, audit | eval agentfs, eval agentfs workspace, eval agentfs template, agentfs health, agentfs status, agentfs score, maturity check, check violations, self audit | 2026-12-03 14:04 |
 | [agentfs-setup](./agentfs-setup/SKILL.md) | agentfs, setup, scaffolding, guardrails, sync | setup agentfs, sync agentfs, upgrade agentfs | 2026-12-03 13:20 |

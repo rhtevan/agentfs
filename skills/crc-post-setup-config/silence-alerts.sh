@@ -14,6 +14,7 @@ set -euo pipefail
 # Each entry: "alertname|comment"
 SILENCES=(
   "AlertmanagerReceiversNotConfigured|CRC dev cluster — no receivers needed"
+  "HighOverallControlPlaneMemory|CRC single-node — 60% threshold assumes 3 masters; ExtremelyHighIndividualControlPlaneMemory (>90%) still guards"
 )
 
 # Silence duration: 1 year from now

@@ -2,6 +2,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-08 22:10 | v1.3.0 — setup.sh: RESTART_ALERT/ARC/RULE constants for ODFCorePodRestarted replacement; setup.sh: restart_alert_manifest (ARC drop + AlertingRule ODFCorePodCrashLooping changes[1h]>2 for 10m), ensure_/remove_restart_alert_tuning (oc diff dry-run); setup.sh: mcg (dry-run + apply) runs ensure_restart_alert_tuning; teardown removes ARC/AlertingRule + own silence; trace version 1.3.0; setup.sh: teardown uses fully qualified alertingrules.monitoring.openshift.io (bare 'alertingrule' resolves to loki.grafana.com); SKILL.md: S5c ODFCorePodRestarted → ODFCorePodCrashLooping; Notes (daily-restart behaviour, changes vs increase, Loki AlertingRule short-name clash); T5; Troubleshooting rows |
 | 2026-12-04 23:39 | v1.2.1 — SKILL.md: Phase 7 quality — user-invocable frontmatter; SKILL.md: spec order (1/2); SKILL.md: spec order (2/2); SKILL.md: anti-fabrication rule; SKILL.md: workflow as Steps 1-5 with full script paths and completion criteria; SKILL.md: Tests T1-T8, Error Handling, Troubleshooting, Supporting Files |
 | 2026-12-04 21:45 | v1.2.0 — mcg stage silences ODFNodeMTULessThan9000 (idempotent, 1y); teardown expires own silence; SKILL.md: noise-alert silence (S5b), PDB silenced by noobaa-operator |
 | 2026-12-04 20:53 | v1.1.0 — mcg stage: set NooBaa disableCoreHA=true by default (HA standby core never Ready on CRC → KubeStatefulSetReplicasMismatch); MCG_CORE_HA=true opt-out; SKILL.md 1.1.0: S5a disableCoreHA, core HA standby and CNPG PDB alert notes, updated sizing |

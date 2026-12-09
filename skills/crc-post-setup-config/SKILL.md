@@ -4,7 +4,7 @@ description: >
   crc post setup, configure crc monitoring, crc tune
 user-invocable: true
 metadata:
-  version: "1.5.2"
+  version: "1.6.0"
   model-tier: T3
   tags: [openshift, crc, monitoring, configuration, alerts]
 ---
@@ -20,7 +20,7 @@ Apply post-setup configuration to an OpenShift Local (CRC) cluster. This skill c
 | **Cluster Monitoring** | Enables the monitoring stack with aggressive Prometheus retention (`24h` / `4GB`) | CRC disables monitoring by default; without retention limits Prometheus fills the VM disk |
 | **System Reserved Resources** | Overrides kubelet `--system-reserved` to `memory=1Gi, cpu=500m, ephemeral-storage=1Gi` via a MachineConfig | CRC's default reservation (350Mi memory) is too low and triggers the `SystemMemoryExceedsReservation` alert |
 | **User Workload Monitoring** | `enableUserWorkload` is always written. `ENABLE_UWM=true\|false` sets it; when unset, the live value is **preserved** | Needed for user PrometheusRules (e.g. `crc-coo-config incident-simulate`). Preserving it stops a re-run from silently turning UWM off |
-| **Alert Silences** | Silences `AlertmanagerReceiversNotConfigured` for 1 year | Expected on a dev cluster with no external notification receivers configured |
+| **Alert Silences** | Silences `AlertmanagerReceiversNotConfigured` and `HighOverallControlPlaneMemory` for 1 year; applies AlertRelabelConfig `sno-drop-high-overall-cp-memory` (drops `HighOverallControlPlaneMemory` before Alertmanager) | No receivers on a dev cluster. `HighOverallControlPlaneMemory`'s 60% threshold assumes 3 control-plane nodes (N-1 headroom); CRC is single-node, so `ExtremelyHighIndividualControlPlaneMemory` (>90% for 45m) stays the real guard |
 | **Console Banner** | Deletes the `security-notice` ConsoleNotification ("OpenShift Local cluster is for development and testing purposes…") | Every new CRC cluster ships it as a BannerTop; noise on a known dev cluster |
 
 ## Specification
@@ -31,7 +31,7 @@ Apply post-setup configuration to an OpenShift Local (CRC) cluster. This skill c
 | S2 | Part 1: `cluster-monitoring-config` sets Prometheus retention `24h` / `4GB`; Prometheus and `alertmanager-main-0` are Ready | `--check` retention line; apply `✅` lines |
 | S3 | Part 1: `enableUserWorkload` is always written. `ENABLE_UWM=true\|false` sets it; when unset, the live value is preserved | `ENABLE_UWM=… --part 1 --check` |
 | S4 | Part 2: MachineConfig `99-z-crc-system-reserved-override` exists (memory 1Gi, cpu 500m, ephemeral-storage 1Gi); MachineConfigPool `master` reaches `Updated=True` | `--check` Part 2 line; apply `✅ MachineConfigPool master updated` |
-| S5 | Part 3: `AlertmanagerReceiversNotConfigured` has an active silence; a re-run creates no duplicate | `--check` Part 3 line |
+| S5 | Part 3: `AlertmanagerReceiversNotConfigured` and `HighOverallControlPlaneMemory` have active silences; AlertRelabelConfig `sno-drop-high-overall-cp-memory` exists; a re-run creates no duplicate | `--check` Part 3 lines |
 | S6 | Part 4: ConsoleNotification `security-notice` is absent | `--check` Part 4 line |
 | S7 | `--check` changes nothing and prints `DRY_RUN_RESULT=CONVERGED\|PENDING`; after an apply it is CONVERGED | `--check` after apply |
 
@@ -88,7 +88,7 @@ Done when: `DRY_RUN_RESULT=CONVERGED`.
 |------|----------------------|-------------|
 | 1 — Monitoring | Sets `crc config enable-cluster-monitoring true`; removes **only** the two `unmanaged` ClusterVersion overrides (`Deployment cluster-monitoring-operator`, `ClusterOperator monitoring`) and keeps all others; applies `cluster-monitoring-config` (retention `24h` / `4GB`, small Prometheus/Alertmanager requests, `enableUserWorkload`); waits for the operator, Prometheus, `alertmanager-main-0` and, with UWM on, the user-workload Prometheus | The CRC flag survives `crc delete`; without retention limits Prometheus fills the VM disk |
 | 2 — System reserved | Applies MachineConfig `99-z-crc-system-reserved-override` (memory 1Gi, cpu 500m, ephemeral-storage 1Gi; it sorts after CRC's `99-node-sizing-for-crc`); waits up to 20 min for MachineConfigPool `master` `Updated=True` | The MCD reboots the node by itself (verified on OCP 5.0). Do NOT stop CRC during the reboot: `crcstop` force-kills the VM after 420 s and the next start fails on a stale `docker.sock` |
-| 3 — Silences | Creates a 1-year silence for `AlertmanagerReceiversNotConfigured`; skips it when one is already active | A dev cluster has no receivers. Silencing more alerts is a script change; ask the user first |
+| 3 — Silences | Applies `alert-relabel-configs.yaml` (AlertRelabelConfig drop for `HighOverallControlPlaneMemory`); creates 1-year silences for `AlertmanagerReceiversNotConfigured` and `HighOverallControlPlaneMemory`; skips any already active | The drop stops notifications; Prometheus still evaluates the rule, so the silence marks it "Silenced" in the console. Silencing more alerts is a script change; ask the user first |
 | 4 — Banner | Deletes ConsoleNotification `security-notice` if present | Every new CRC cluster ships it; re-run after `crc delete` + start |
 
 ## Verification
@@ -101,7 +101,8 @@ Done when: `DRY_RUN_RESULT=CONVERGED`.
 - [ ] `oc get mcp master` shows `UPDATED=True`; node allocatable memory/CPU is capacity − 1Gi / − 500m
 - [ ] `SystemMemoryExceedsReservation` alert is `inactive`
 - [ ] `oc get consolenotification security-notice` returns NotFound (no console banner)
-- [ ] `AlertmanagerReceiversNotConfigured` alert is silenced:
+- [ ] `oc get alertrelabelconfig -n openshift-monitoring sno-drop-high-overall-cp-memory` exists; `HighOverallControlPlaneMemory` absent from Alertmanager `/api/v2/alerts`
+- [ ] `AlertmanagerReceiversNotConfigured` and `HighOverallControlPlaneMemory` alerts are silenced:
       Active silence visible via `oc exec -n openshift-monitoring alertmanager-main-0 -c alertmanager -- curl -s 'http://localhost:9093/api/v2/silences'`
 
 ## Tests
@@ -112,7 +113,7 @@ Done when: `DRY_RUN_RESULT=CONVERGED`.
 | T2 | S3 | `setup.sh --part 1 --check` (ENABLE_UWM unset) | `User Workload Monitoring: <live value> (preserved …)` |
 | T3 | S3 | `ENABLE_UWM=false setup.sh --part 1 --check` while UWM is on | Part 1 reports drift; `DRY_RUN_RESULT=PENDING`; nothing changed |
 | T4 | S4 | `setup.sh --part 2 --check`; `oc get mcp master` | `MachineConfig 99-z-crc-system-reserved-override present`; `UPDATED=True` |
-| T5 | S5 | `setup.sh --part 3` twice | second run creates no new silence |
+| T5 | S5 | `setup.sh --part 3` twice | second run creates no new silence; ARC `unchanged` |
 | T6 | S6 | `setup.sh --part 4 --check` | `no security-notice banner` |
 | T7 | S7 | `setup.sh --check` after apply | `DRY_RUN_RESULT=CONVERGED` |
 | T8 | — | `setup.sh --part 9` | exit 2 (`Unknown part`) |
@@ -145,6 +146,7 @@ Skill directory: ~/.agents/skills/crc-post-setup-config
 - apply-monitoring-config.sh → load_skill(name: "crc-post-setup-config/apply-monitoring-config.sh")
 - apply-system-reserved.sh → load_skill(name: "crc-post-setup-config/apply-system-reserved.sh")
 - silence-alerts.sh → load_skill(name: "crc-post-setup-config/silence-alerts.sh")
+- alert-relabel-configs.yaml → AlertRelabelConfig manifests applied by Part 3
 - scores.yaml → QOO scores (owned by skill-gen / skill-eval)
 
 

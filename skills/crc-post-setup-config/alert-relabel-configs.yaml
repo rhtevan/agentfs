@@ -1,0 +1,19 @@
+# AlertRelabelConfigs applied by setup.sh Part 3.
+# Drops alerts before Prometheus sends them to Alertmanager (no notifications).
+# Prometheus still evaluates the rule, so the console lists it; the matching
+# silence in silence-alerts.sh marks it "Silenced" there.
+apiVersion: monitoring.openshift.io/v1
+kind: AlertRelabelConfig
+metadata:
+  name: sno-drop-high-overall-cp-memory
+  namespace: openshift-monitoring   # must be openshift-monitoring
+  annotations:
+    description: >-
+      CRC is single-node (controlPlaneTopology=SingleReplica). HighOverallControlPlaneMemory's
+      60% threshold assumes 3 masters for N-1 headroom. ExtremelyHighIndividualControlPlaneMemory
+      (>90% for 45m) remains the effective guard.
+spec:
+  configs:
+  - sourceLabels: [alertname]
+    regex: HighOverallControlPlaneMemory
+    action: Drop
