@@ -2,6 +2,20 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-09 14:53
+- crc-baseline-alerts: boot write burst fragments etcd (cause isolated, Prometheus timeline); etcdDatabaseHighFragmentationRatio dropped + replaced by >1 GiB rule in crc-post-setup-config 1.7.0; defrag 2026-12-09 263→128 MB (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
+## 2026-12-09 14:50
+- SKILL.md: etcdDatabaseHighFragmentationRatio drop + replacement rule (What It Configures, S5, Part 3, Verification, T5, Troubleshooting, Supporting Files) (skills/crc-post-setup-config/SKILL.md)
+- Part 3: apply output prefixed per line (no sed) (skills/crc-post-setup-config/scripts/setup.sh)
+
+## 2026-12-09 14:49
+- Part 3: ARCS list (2 drops) + AlertingRule sno-etcd-fragmentation-large check; fully qualified kinds; trace 1.7.0 (skills/crc-post-setup-config/scripts/setup.sh)
+- Silence etcdDatabaseHighFragmentationRatio (1 year) (skills/crc-post-setup-config/silence-alerts.sh)
+
+## 2026-12-09 14:48
+- Add ARC sno-drop-etcd-high-fragmentation + AlertingRule sno-etcd-fragmentation-large (etcdDatabaseHighFragmentationLarge: `<50% in use and DB >` 1 GiB) (skills/crc-post-setup-config/alert-relabel-configs.yaml)
+
 ## 2026-12-09 12:44
 - crc-host-memory-zram: crc-vm-memory-behavior adds post-hoc session peaks (systemd scope summary) with baseline vs resized data (knowledge/crc-host-memory-zram/crc-vm-memory-behavior.md)
 - fedora-zram-config: status.sh trace version 1.0.1 (skills/fedora-zram-config/scripts/status.sh)

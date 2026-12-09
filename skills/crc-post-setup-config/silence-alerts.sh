@@ -15,6 +15,7 @@ set -euo pipefail
 SILENCES=(
   "AlertmanagerReceiversNotConfigured|CRC dev cluster — no receivers needed"
   "HighOverallControlPlaneMemory|CRC single-node — 60% threshold assumes 3 masters; ExtremelyHighIndividualControlPlaneMemory (>90%) still guards"
+  "etcdDatabaseHighFragmentationRatio|CRC single-node — every boot fragments etcd and the operator does not defrag SNO; etcdDatabaseHighFragmentationLarge (>1 GiB) still guards"
 )
 
 # Silence duration: 1 year from now

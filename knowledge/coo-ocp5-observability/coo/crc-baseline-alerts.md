@@ -1,9 +1,9 @@
 ---
 type: Procedure
 title: CRC Baseline Alerts and etcd Defragmentation on Single Node
-description: Which alerts fire on a healthy CRC (OCP 5.0) with COO, logging, tracing and MCG installed, which are silenced, dropped or replaced and by which skill, what to re-run after a new CRC cluster, and how to clear etcdDatabaseHighFragmentationRatio with a manual defrag (the etcd operator does not defragment single-node clusters).
+description: Which alerts fire on a healthy CRC (OCP 5.0) with COO, logging, tracing and MCG installed, which are silenced, dropped or replaced and by which skill, what to re-run after a new CRC cluster, why every CRC boot fragments etcd (etcdDatabaseHighFragmentationRatio, replaced on CRC by a >1 GiB variant) and how to defrag manually (the etcd operator does not defragment single-node clusters).
 tags: [crc, alerts, alertmanager, silences, alertrelabelconfig, alertingrule, etcd, defrag, single-node, triage, new-cluster]
-timestamp: 2026-12-08T22:30:00-05:00
+timestamp: 2026-12-09T14:55:00-05:00
 ---
 
 # CRC Baseline Alerts and etcd Defragmentation on Single Node
@@ -42,7 +42,7 @@ remained).
 | `UpdateAvailable` | info | The update service recommends a newer OCP | Delivered, informational |
 | `HighOverallControlPlaneMemory` | warning | `> 60 %` for 1 h, sized for 3 masters (N-1 headroom); measured 55–69 % on CRC with the stacks above. `ExtremelyHighIndividualControlPlaneMemory` (`> 90 %`) is the real guard | Dropped (AlertRelabelConfig `sno-drop-high-overall-cp-memory`) + silenced 1 year (`goose`) by `crc-post-setup-config` ≥ 1.6.0 Part 3 |
 | `ODFCorePodRestarted` | warning | One alert per pod (`ocs-metrics-exporter`, `odf-operator-controller-manager`): each CRC boot restarts them (`ContainerStatusUnknown`), and the rule counts any restart over **24 h**. With daily restarts it fires every working day | Dropped (AlertRelabelConfig `odf-drop-core-pod-restarted`) + silenced 1 year, and replaced by `ODFCorePodCrashLooping` (> 2 restarts in 1 h, AlertingRule `odf-core-pod-crashloop`) by `crc-odf-mcg-config` ≥ 1.3.0 `mcg` |
-| `etcdDatabaseHighFragmentationRatio` | warning | See below | Delivered; needs a manual defrag |
+| `etcdDatabaseHighFragmentationRatio` | warning | Each CRC boot fragments etcd; no auto-defrag on single node (see below) | Dropped (AlertRelabelConfig `sno-drop-etcd-high-fragmentation`) + silenced 1 year, and replaced by `etcdDatabaseHighFragmentationLarge` (< 50 % in use **and** DB file > 1 GiB, 10m; AlertingRule `sno-etcd-fragmentation-large`) by `crc-post-setup-config` ≥ 1.7.0 Part 3 |
 
 Silences live in the `alertmanager-main-db` **emptyDir** (1 replica).
 They survive a CRC stop/start (the pod object stays, 15 days old here),
@@ -61,7 +61,7 @@ idempotent and supports `--check` / `--dry-run`):
 
 | Skill | Restores |
 |-------|----------|
-| `crc-post-setup-config` (all parts) | Monitoring and retention, system-reserved, console banner; Part 3: `AlertmanagerReceiversNotConfigured` silence and the `HighOverallControlPlaneMemory` Drop + silence |
+| `crc-post-setup-config` (all parts) | Monitoring and retention, system-reserved, console banner; Part 3: `AlertmanagerReceiversNotConfigured` silence, the `HighOverallControlPlaneMemory` Drop + silence, and the `etcdDatabaseHighFragmentationRatio` Drop + silence + `etcdDatabaseHighFragmentationLarge` rule |
 | `crc-tracing-config` | `GoogleCloudExporterDeprecationWarning` silence |
 | `crc-odf-mcg-config mcg` | `ODFNodeMTULessThan9000` silence; `ODFCorePodRestarted` Drop + silence + `ODFCorePodCrashLooping` rule |
 | — | noobaa-operator re-creates its own `PodDisruptionBudgetAtLimit` silence |
@@ -85,8 +85,33 @@ leave free pages until a defrag.
   member) is from code memory; the empty log is consistent with it.
 - Growth measured: 197 MiB (50–58% in use) on 2026-12-07 after demo
   churn (namespaces created and deleted) → 292 MiB (38–40%) after a CRC
-  stop/start. The cause of the jump during stop/start was not isolated.
+  stop/start.
 - Impact: disk waste only (quota 8 GiB, DB 3.6% of it). No urgency.
+
+### Why every CRC boot fragments etcd
+
+A boot rewrites pod status, leases, endpoints, operator conditions and
+events in a burst. etcd keeps each superseded revision until the
+kube-apiserver compacts (every 5 min), so the in-use size spikes, the
+file grows to hold the spike, and after compaction the file keeps its
+size. Prometheus (`etcd_mvcc_db_total_size_in_bytes` and `…_in_use_…`,
+30-min samples):
+
+| Time | File (MiB) | In use (MiB) | Event |
+|------|-----------:|-------------:|-------|
+| 12-08 17:44 | 117 | 117 | Right after a manual defrag |
+| 12-08 18:14–22:14 | 120 | 103–108 | 4 h of normal running: stable, no regrowth |
+| 12-09 14:14 | 227 | 227 | 6 min after the next CRC start: boot burst |
+| 12-09 14:44 | 250–263 | 118–124 | Compaction done → 47 % in use; alert active at 14:24 |
+
+The same spike appears after the 12-08 start (in use 204 MiB, then
+113). So the stock alert fires after nearly every boot, while churn
+during a running session reuses the free pages. On CRC,
+`crc-post-setup-config` ≥ 1.7.0 drops it and alerts only when the file
+also exceeds 1 GiB (`etcdDatabaseHighFragmentationLarge`);
+`etcdDatabaseQuotaLowSpace` (≥ 65 % of quota) and
+`etcdExcessiveDatabaseGrowth` stay unchanged. A manual defrag is
+optional: it reclaims about 130 MiB until the next boot.
 
 ### Manual defrag (measured)
 
@@ -102,10 +127,12 @@ oc get --raw /readyz
 
 Result on 2026-12-08: defrag **533 ms**, DB **306 MB → 115 MB** (in use
 119 → 115 MB, not in use 62% → 1%), no alarms, `/readyz` ok, no etcd
-container restart. The alert left `ALERTS` within a minute. On a single
+container restart. Repeat on 2026-12-09, 40 min after a CRC start:
+**617 ms**, **263 MB → 128 MB** (not in use 51% → 1%), no alarms,
+`/readyz` ok, no container restart. The alert left `ALERTS` within a minute. On a single
 member the defrag blocks etcd reads and writes while it runs, so avoid
-running it during a demo stage. Expect the alert to return after heavy
-churn; repeat the defrag then.
+running it during a demo stage. Without the CRC tuning, expect the alert after
+every boot and after heavy churn; repeat the defrag then.
 
 `etcd-crc` shows `restarts=50` on OCP 5 CRC: that is 10 per container ×
 5 containers, one per CRC boot, not a defrag effect. Check

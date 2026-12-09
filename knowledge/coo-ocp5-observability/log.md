@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-09 14:53
+- crc-baseline-alerts: boot write burst fragments etcd (cause isolated, Prometheus timeline); etcdDatabaseHighFragmentationRatio dropped + replaced by >1 GiB rule in crc-post-setup-config 1.7.0; defrag 2026-12-09 263→128 MB (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+
 ## 2026-12-08 22:20
 - coo-ocp5-observability index: COO sub-bundle description covers alert tuning (knowledge/coo-ocp5-observability/index.md)
 - coo/index.md: add sno-alert-tuning, refresh crc-baseline-alerts description (knowledge/coo-ocp5-observability/coo/index.md)

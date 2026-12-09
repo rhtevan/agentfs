@@ -1,4 +1,4 @@
-# AlertRelabelConfigs applied by setup.sh Part 3.
+# AlertRelabelConfigs (and replacement AlertingRules) applied by setup.sh Part 3.
 # Drops alerts before Prometheus sends them to Alertmanager (no notifications).
 # Prometheus still evaluates the rule, so the console lists it; the matching
 # silence in silence-alerts.sh marks it "Silenced" there.
@@ -17,3 +17,53 @@ spec:
   - sourceLabels: [alertname]
     regex: HighOverallControlPlaneMemory
     action: Drop
+---
+apiVersion: monitoring.openshift.io/v1
+kind: AlertRelabelConfig
+metadata:
+  name: sno-drop-etcd-high-fragmentation
+  namespace: openshift-monitoring
+  annotations:
+    description: >-
+      Every CRC boot rewrites pod status, leases, endpoints and events in a burst; etcd keeps the
+      old revisions until the 5-minute compaction, the DB file grows to hold them (measured
+      ~120 -> 227 MiB) and stays that size afterwards (in use falls back to ~120 MiB, < 50%).
+      The etcd operator does not defragment single-node clusters, so the stock alert fires
+      after nearly every boot. Replaced by etcdDatabaseHighFragmentationLarge (AlertingRule
+      sno-etcd-fragmentation-large).
+spec:
+  configs:
+  - sourceLabels: [alertname]
+    regex: etcdDatabaseHighFragmentationRatio
+    action: Drop
+---
+apiVersion: monitoring.openshift.io/v1
+kind: AlertingRule
+metadata:
+  name: sno-etcd-fragmentation-large
+  namespace: openshift-monitoring
+  labels: {app.kubernetes.io/managed-by: crc-post-setup-config}
+spec:
+  groups:
+  - name: sno-etcd-fragmentation.rules
+    rules:
+    - alert: etcdDatabaseHighFragmentationLarge
+      # Stock ratio (< 50% in use), but only once the file exceeds 1 GiB (~12% of the 8 GiB
+      # quota): boot fragmentation (~250 MiB) stays quiet, real waste still alerts.
+      # etcdDatabaseQuotaLowSpace (>= 65% of quota) and etcdExcessiveDatabaseGrowth still apply.
+      expr: |
+        (
+          last_over_time(etcd_mvcc_db_total_size_in_use_in_bytes{job=~".*etcd.*"}[5m])
+          / last_over_time(etcd_mvcc_db_total_size_in_bytes{job=~".*etcd.*"}[5m])
+        ) < 0.5
+        and etcd_mvcc_db_total_size_in_bytes{job=~".*etcd.*"} > 1073741824
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: etcd database is over 1 GiB and less than 50% in use.
+        description: >-
+          etcd instance {{ $labels.instance }} uses only {{ $value | humanizePercentage }} of its
+          database file, which is larger than 1 GiB. Run a manual defrag (single-node: blocks etcd
+          for about a second; see knowledge coo-ocp5-observability/coo/crc-baseline-alerts.md).
+        runbook_url: https://etcd.io/docs/v3.5/op-guide/maintenance/#defragmentation
