@@ -1,9 +1,9 @@
 ---
 type: Procedure
 title: CRC Baseline Alerts and etcd Defragmentation on Single Node
-description: Which alerts fire on a healthy CRC (OCP 5.0) with COO, logging, tracing and MCG installed, which are already silenced and by whom, and how to clear etcdDatabaseHighFragmentationRatio with a manual defrag (the etcd operator does not defragment single-node clusters).
-tags: [crc, alerts, alertmanager, silences, etcd, defrag, single-node, triage]
-timestamp: 2026-12-08T17:25:00-05:00
+description: Which alerts fire on a healthy CRC (OCP 5.0) with COO, logging, tracing and MCG installed, which are silenced, dropped or replaced and by which skill, what to re-run after a new CRC cluster, and how to clear etcdDatabaseHighFragmentationRatio with a manual defrag (the etcd operator does not defragment single-node clusters).
+tags: [crc, alerts, alertmanager, silences, alertrelabelconfig, alertingrule, etcd, defrag, single-node, triage, new-cluster]
+timestamp: 2026-12-08T22:30:00-05:00
 ---
 
 # CRC Baseline Alerts and etcd Defragmentation on Single Node
@@ -40,13 +40,37 @@ remained).
 | `PodDisruptionBudgetAtLimit` (`noobaa-db-pg-cluster-primary`) | warning | Single-replica NooBaa CNPG primary: `minAvailable: 1` → 0 allowed disruptions | Silenced by **noobaa-operator** itself (until year 3000) |
 | `ClusterNotUpgradeable` | info | `Upgradeable=False`, reason `ClusterVersionOverrides`: CRC disables some operators through ClusterVersion overrides | Delivered, expected |
 | `UpdateAvailable` | info | The update service recommends a newer OCP | Delivered, informational |
-| `ODFCorePodRestarted` | warning | `ocs-metrics-exporter` and `odf-operator-controller-manager` restart (`ContainerStatusUnknown`) on each CRC stop/start; the rule counts restarts over **24 h** | Delivered; clears ~24 h after the last restart |
+| `HighOverallControlPlaneMemory` | warning | `> 60 %` for 1 h, sized for 3 masters (N-1 headroom); measured 55–69 % on CRC with the stacks above. `ExtremelyHighIndividualControlPlaneMemory` (`> 90 %`) is the real guard | Dropped (AlertRelabelConfig `sno-drop-high-overall-cp-memory`) + silenced 1 year (`goose`) by `crc-post-setup-config` ≥ 1.6.0 Part 3 |
+| `ODFCorePodRestarted` | warning | One alert per pod (`ocs-metrics-exporter`, `odf-operator-controller-manager`): each CRC boot restarts them (`ContainerStatusUnknown`), and the rule counts any restart over **24 h**. With daily restarts it fires every working day | Dropped (AlertRelabelConfig `odf-drop-core-pod-restarted`) + silenced 1 year, and replaced by `ODFCorePodCrashLooping` (> 2 restarts in 1 h, AlertingRule `odf-core-pod-crashloop`) by `crc-odf-mcg-config` ≥ 1.3.0 `mcg` |
 | `etcdDatabaseHighFragmentationRatio` | warning | See below | Delivered; needs a manual defrag |
 
 Silences live in the `alertmanager-main-db` **emptyDir** (1 replica).
 They survive a CRC stop/start (the pod object stays, 15 days old here),
 but are lost when the pod is re-created, for example by a monitoring
 upgrade. The owning skills re-create their silences when re-run.
+`AlertRelabelConfig` and `AlertingRule` objects live in etcd: they survive
+pod re-creation and stop/start, and are lost only on `crc delete`. When a
+silence is lost, its Drop still stops delivery; only the console label
+changes. Mechanisms and trade-offs:
+[Tuning Platform Alerts on Single-Node OpenShift](./sno-alert-tuning.md).
+
+## After `crc delete` + `crc start` (new cluster)
+
+A new cluster has none of the tuning above. Re-run the owning skills (each is
+idempotent and supports `--check` / `--dry-run`):
+
+| Skill | Restores |
+|-------|----------|
+| `crc-post-setup-config` (all parts) | Monitoring and retention, system-reserved, console banner; Part 3: `AlertmanagerReceiversNotConfigured` silence and the `HighOverallControlPlaneMemory` Drop + silence |
+| `crc-tracing-config` | `GoogleCloudExporterDeprecationWarning` silence |
+| `crc-odf-mcg-config mcg` | `ODFNodeMTULessThan9000` silence; `ODFCorePodRestarted` Drop + silence + `ODFCorePodCrashLooping` rule |
+| — | noobaa-operator re-creates its own `PodDisruptionBudgetAtLimit` silence |
+
+After each daily boot (no re-run needed): `cnpg-controller-manager`
+(NooBaa Postgres operator) exits 1 a few times with `unable to detect
+OpenShift Security Context Constraints presence … the server is currently
+unable to handle the request`. It starts before the API server is ready, then
+recovers by itself. It is not covered by any ODF alert.
 
 ## etcdDatabaseHighFragmentationRatio
 
@@ -86,4 +110,5 @@ churn; repeat the defrag then.
 `etcd-crc` shows `restarts=50` on OCP 5 CRC: that is 10 per container ×
 5 containers, one per CRC boot, not a defrag effect. Check
 `.status.containerStatuses[].state.running.startedAt` before blaming a
-change.
+change. The boot restart signature (`ContainerStatusUnknown`, exit 137) is
+described in [Tuning Platform Alerts on Single-Node OpenShift](./sno-alert-tuning.md).

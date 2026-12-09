@@ -2,6 +2,14 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-08 22:20
+- coo-ocp5-observability index: COO sub-bundle description covers alert tuning (knowledge/coo-ocp5-observability/index.md)
+- coo/index.md: add sno-alert-tuning, refresh crc-baseline-alerts description (knowledge/coo-ocp5-observability/coo/index.md)
+
+## 2026-12-08 22:19
+- Update CRC baseline alerts: HighOverallControlPlaneMemory row, ODFCorePodRestarted now replaced, ARC/AlertingRule persistence, new-cluster re-run table, cnpg boot noise (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
+- New concept: tuning platform alerts on single-node OpenShift (HA thresholds, restart counters across boots, silence vs ARC vs AlertingRule, changes vs increase, Loki short-name clash) (knowledge/coo-ocp5-observability/coo/sno-alert-tuning.md)
+
 ## 2026-12-08 22:10
 - SKILL.md: S5c ODFCorePodRestarted → ODFCorePodCrashLooping; Notes (daily-restart behaviour, changes vs increase, Loki AlertingRule short-name clash); T5; Troubleshooting rows (skills/crc-odf-mcg-config/SKILL.md)
 

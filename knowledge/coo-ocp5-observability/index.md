@@ -4,7 +4,7 @@ Cluster Observability Operator 1.5.x on OpenShift 5.0 / CRC: UIPlugins, Incident
 
 ## Sub-bundles
 
-* [COO](coo/index.md) - COO 1.5.5 install facts on OCP 5, UIPlugin types, incident detection vs troubleshooting panel vs Lightspeed
+* [COO](coo/index.md) - COO 1.5.5 install facts on OCP 5, UIPlugin types, incident detection vs troubleshooting panel vs Lightspeed, CRC baseline alerts and single-node alert tuning
 * [AI Integration](ai/index.md) - OLSConfig MCP/tool fields, Lightspeed dashboard creation, observability MCP servers, model choice
 * [Backends](backends/index.md) - Loki and ClusterLogForwarder, tracing options, object storage on CRC
 
