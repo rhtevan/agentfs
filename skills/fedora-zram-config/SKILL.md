@@ -6,7 +6,7 @@ argument-hint: "[status | --size EXPR --algorithm ALG | --revert] [--dry-run]"
 compatibility: "Fedora 33+ with systemd zram-generator (zram-generator-defaults)"
 metadata:
   author: agentfs
-  version: "1.0.0"
+  version: "1.0.1"
   model-tier: T2
   tags: [fedora, zram, swap, memory, systemd, crc]
 user-invocable: true
@@ -37,7 +37,10 @@ live state. It writes `/etc/systemd/zram-generator.conf`, which takes effect
 
 - **S1** `status.sh` MUST be read-only and exit 0. It reports RAM, zram device, `/proc/swaps`,
   generator config + drop-ins, swappiness, tuned profile, CRC memory, qemu RSS,
+  the last CRC session's RAM/swap peak (systemd scope summary in the journal, last 14 days),
   PSI and oomd/kernel OOM counts, and one `SUGGESTION=OK|RESIZE|GROW_BEYOND_ZRAM` line.
+  The compression ratio is shown only once zram holds ≥ 1 MiB. The last-session line is
+  informational and does not change the suggestion.
 - **S2** The suggestion is deterministic. It is `RESIZE` when CRC memory ≥ 50% of MemTotal or swap ≥ 90% used,
   unless zram is already ≈ ram/2 zstd. It is `GROW_BEYOND_ZRAM` when ram/2 zstd is already set and still ≥ 90% full.
 - **S3** `setup.sh --dry-run` MUST NOT change anything. It prints `DRY_RUN_RESULT=CONVERGED`
@@ -149,6 +152,8 @@ the printed command), then reboot, then Step 1.
 - zram allocates on demand. DISKSIZE is a ceiling on *uncompressed* data, not reserved RAM
   (fixed page-table overhead ≈ 0.5% of disksize).
 - CRC guest RAM is shmem. Swapped guest pages don't show in qemu `VmSwap`; use zram `DATA`.
+- To judge sizing after the fact, use the last-session swap peak. Current swap is 0 after a
+  reboot or `crc stop`. A peak ≥ 90% of zram means the session nearly ran out of swap.
 - Grow beyond ram/2 zram with a disk swapfile tier, not with a bigger zram.
 
 ## Tests
@@ -162,6 +167,7 @@ the printed command), then reboot, then Step 1.
 | T5 | `setup.sh --algorithm foo --dry-run` | exit 2 |
 | T6 | `setup.sh --size __import__ --dry-run` | exit 2 |
 | T7 | `setup.sh --size ram/2 --algorithm zstd` (configured host) | `APPLY_RESULT=OK`, no write, exit 0 |
+| T8 | `status.sh` after a stopped CRC session (empty zram) | `Last CRC session (ended …): RAM peak …, swap peak …`; no `Compression ratio` line |
 
 ## References
 

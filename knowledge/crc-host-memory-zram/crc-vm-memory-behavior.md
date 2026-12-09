@@ -3,7 +3,7 @@ type: Reference
 title: CRC VM Memory Behavior on the Host
 description: How a CRC (OpenShift Local) libvirt VM consumes host memory — no balloon, shmem-backed guest RAM, step-wise growth to the full allocation, swap invisible in per-process VmSwap.
 tags: [crc, openshift-local, libvirt, qemu, memory, swap, shmem]
-timestamp: 2026-12-08T16:15:00-05:00
+timestamp: 2026-12-09T12:45:00-05:00
 ---
 
 # CRC VM Memory Behavior on the Host
@@ -43,6 +43,30 @@ without root. Use the subtraction above instead.
 | 0–2 min | `MemAvailable` drops from ~50 GiB to ~19 GiB |
 | 2–6 min | zram fills. The page cache is evicted and re-read heavily (`workingset_refault_file` +5 M pages in the 8 GiB-zram case) |
 | 6–40 min | Step-wise growth until the VM reaches its allocation. Then swap plateaus. |
+
+## Measuring a session after the fact
+
+When the VM stops, systemd logs a resource summary for its scope.
+It is the only post-hoc record of the session's true peaks, and it
+needs no logger running during the session:
+
+```bash
+journalctl -q -o short-iso -S -14d -g 'crc\.scope: Consumed' | tail -2
+# machine-qemu\x2d1\x2dcrc.scope: Consumed 1d 53min CPU time over 7h 51min
+#   wall clock time, 46.3G memory peak, 18.6G memory swap peak.
+```
+
+Two sessions of the same 48 GiB VM on a 62 GiB host:
+
+| Session | Host zram | Length | RAM peak | Swap peak | Note |
+|---------|-----------|--------|----------|-----------|------|
+| Baseline | 8 GiB lzo-rle | 37 min | 48.3G | 4.5G | zram full. The VM stayed in RAM, so the host evicted page cache instead (refault storm). |
+| After resize | 31 GiB zstd (`ram / 2`) | 7 h 51 min | 46.3G | 18.6G (60% of zram) | Cold guest pages moved to zram. No PSI and no OOM kills. ~10 GiB swap headroom at peak. |
+
+Use the swap peak, not current swap, to judge sizing. Current swap
+reads 0 after `crc stop` or a reboot. A peak at ≥ 90% of zram means
+the session nearly ran out of swap. `fedora-zram-config` `status.sh`
+prints this line as `Last CRC session`.
 
 ## vCPU overcommit
 

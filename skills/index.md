@@ -4,9 +4,9 @@
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [fedora-zram-config](./fedora-zram-config/SKILL.md) | fedora, zram, swap, memory, systemd, crc | zram status, configure zram, size zram, revert zram, zram swap full | 2026-12-09 12:44 |
 | [crc-odf-mcg-config](./crc-odf-mcg-config/SKILL.md) | openshift, crc, odf, mcg, noobaa, object-storage, s3, obc | install mcg, odf mcg standalone, object storage crc, noobaa | 2026-12-08 22:10 |
 | [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts | crc post setup, configure crc monitoring, crc tune | 2026-12-08 21:50 |
-| [fedora-zram-config](./fedora-zram-config/SKILL.md) | fedora, zram, swap, memory, systemd, crc | zram status, configure zram, size zram, revert zram, zram swap full | 2026-12-08 17:12 |
 | [skill-harvest](./skill-harvest/SKILL.md) | agentfs, skills, memory, procedural, graduation, harvest | harvest skills, harvest procedures, graduate skills | 2026-12-08 16:52 |
 | [okf-bundle-harvest](./okf-bundle-harvest/SKILL.md) | agentfs, okf, knowledge, memory, distillation, graduation | harvest knowledge, harvest concepts, graduate knowledge | 2026-12-08 16:40 |
 | [crc-install](./crc-install/SKILL.md) | crc, openshift-local, install, upgrade, libvirt, ssh, vm-access | install crc, upgrade crc, uninstall crc, crc install status, log into crc vm | 2026-12-08 16:35 |

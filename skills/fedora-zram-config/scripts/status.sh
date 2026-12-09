@@ -7,7 +7,7 @@
 set -uo pipefail
 
 SKILL="fedora-zram-config"
-VERSION="1.0.0"
+VERSION="1.0.1"
 CONF="/etc/systemd/zram-generator.conf"
 VENDOR_CONF="/usr/lib/systemd/zram-generator.conf"
 
@@ -47,7 +47,8 @@ if command -v zramctl >/dev/null 2>&1 && [[ -e /sys/block/zram0 ]]; then
   ZRAM_DISK_B=$(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
   if [[ -r /sys/block/zram0/mm_stat ]]; then
     read -r ORIG COMPR USED _ <<<"$(cat /sys/block/zram0/mm_stat)"
-    if (( COMPR > 0 )); then
+    # Ratio is meaningless on a near-empty device (4 KiB / 64 B = 64:1).
+    if (( ORIG >= 1048576 && COMPR > 0 )); then
       echo "Compression ratio: $(awk -v o="$ORIG" -v c="$COMPR" 'BEGIN{printf "%.2f", o/c}'):1  (mem_used_total $(awk -v b="$USED" 'BEGIN{printf "%.1f", b/1073741824}') GiB)"
     fi
   fi
@@ -110,6 +111,22 @@ if [[ -n "$QPID" ]]; then
   echo "qemu (pid $QPID) RSS: $(gib "${QRSS_KB:-0}") GiB  — swapped guest pages are shmem, not in VmSwap"
 else
   echo "CRC VM not running."
+fi
+# systemd logs a per-scope resource summary when the VM stops; it is the
+# only post-hoc record of the session's true RAM and swap peaks.
+LAST=$(journalctl -q --no-pager -o short-iso -S -14d -g 'crc\.scope: Consumed' 2>/dev/null | tail -1 || true)
+if [[ -n "$LAST" ]]; then
+  L_END=$(cut -d' ' -f1 <<<"$LAST")
+  L_WALL=$(sed -n 's/.* over \(.*\) wall clock time.*/\1/p' <<<"$LAST" | sed 's/\.[0-9]*s$/s/')
+  L_MEM=$(sed -n 's/.* \([0-9.]*[KMGT]\) memory peak.*/\1/p' <<<"$LAST")
+  L_SWAP=$(sed -n 's/.* \([0-9.]*[KMGT]\) memory swap peak.*/\1/p' <<<"$LAST")
+  L_PCT=""
+  if [[ "$L_SWAP" == *G ]] && (( ZRAM_DISK_B > 0 )); then
+    L_PCT=" ($(awk -v s="${L_SWAP%G}" -v d="$ZRAM_DISK_B" 'BEGIN{printf "%d", s*1073741824*100/d}')% of current zram)"
+  fi
+  echo "Last CRC session (ended $L_END, ${L_WALL:-?}): RAM peak ${L_MEM:-?}, swap peak ${L_SWAP:-?}${L_PCT}"
+else
+  echo "Last CRC session: no record in the journal (last 14 days)"
 fi
 trace_step 5 "crc" 0 "crc_mem_mib=${CRC_MEM_MIB:-none} running=$([[ -n "$QPID" ]] && echo yes || echo no)" 2>/dev/null || true
 

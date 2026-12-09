@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-09 12:44
+- crc-host-memory-zram: crc-vm-memory-behavior adds post-hoc session peaks (systemd scope summary) with baseline vs resized data (knowledge/crc-host-memory-zram/crc-vm-memory-behavior.md)
+
 ## 2026-12-08 16:19
 - crc-host-memory-zram: session index with 7 concepts (knowledge/crc-host-memory-zram/index.md)
 

@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-09 12:44
+- crc-host-memory-zram: crc-vm-memory-behavior adds post-hoc session peaks (systemd scope summary) with baseline vs resized data (knowledge/crc-host-memory-zram/crc-vm-memory-behavior.md)
+
 ## 2026-12-08 22:20
 - coo-ocp5-observability index: COO sub-bundle description covers alert tuning (knowledge/coo-ocp5-observability/index.md)
 - coo/index.md: add sno-alert-tuning, refresh crc-baseline-alerts description (knowledge/coo-ocp5-observability/coo/index.md)
