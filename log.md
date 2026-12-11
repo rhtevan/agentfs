@@ -2,6 +2,10 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-11 17:53
+- test-post-write-scope.sh: 6 cases for cwd-independent scope detection (fails 3/6 on the pre-fix script) (skills/agentfs-setup/scripts/test-post-write-scope.sh)
+- post-write.sh: PROJECT scope found from the file's nearest .agents ancestor, not cwd (a call from .agents/memories/ failed with 'not under .agents/'); post-edit --project runs in that project; clearer error (skills/agentfs-setup/scripts/post-write.sh)
+
 ## 2026-12-11 17:33
 - lean4-crash-course: trim plab-jail bypass details from public bundle (knowledge/lean4-crash-course/agentfs-integration-assessment.md)
 

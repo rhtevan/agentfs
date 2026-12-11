@@ -58,8 +58,28 @@ done
 # Resolve to absolute for reliable prefix matching
 ABS_FILE="$(realpath -m "$MODIFIED_FILE")"
 USER_ROOT="$(realpath -m "${HOME}/.agents")"
-# PROJECT_ROOT is relative to cwd
-PROJECT_ROOT="$(realpath -m "./.agents")"
+# PROJECT_ROOT: the nearest ancestor of the file named .agents, so the call
+# works from any cwd (e.g. run from inside .agents/memories/). Before 7.15.2
+# (2026-12-11) it was ./.agents relative to cwd only: from a subdirectory
+# every project file failed with "not under .agents/". Fallback: ./.agents.
+find_project_root() {
+  local d; d="$(dirname "$1")"
+  while [[ -n "$d" && "$d" != "/" ]]; do
+    if [[ "$(basename "$d")" == ".agents" ]]; then echo "$d"; return 0; fi
+    d="$(dirname "$d")"
+  done
+  return 1
+}
+PROJECT_ROOT="$(find_project_root "$ABS_FILE" || realpath -m "./.agents")"
+
+# post-edit.sh checks ./.agents, so PROJECT scope runs it from the project dir.
+run_post_edit() {
+  if [[ "$POST_EDIT_FLAG" == "--project" ]]; then
+    (cd "$(dirname "$PROJECT_ROOT")" && bash "$SCRIPT_DIR/post-edit.sh" --project)
+  else
+    bash "$SCRIPT_DIR/post-edit.sh" "$POST_EDIT_FLAG"
+  fi
+}
 
 # ── Skip self-referential files ────────────────────────────────────
 # Managed-index marker: single source in agentfs-contract.sh. If it cannot
@@ -122,7 +142,7 @@ elif [[ "$ABS_FILE" == "$PROJECT_ROOT/"* ]]; then
   POST_EDIT_FLAG="--project"
 
 else
-  echo "[post-write] ERROR: $MODIFIED_FILE is not under .agents/ or ~/.agents/"
+  echo "[post-write] ERROR: $MODIFIED_FILE is not under a project .agents/ directory or ~/.agents/"
   exit 1
 fi
 
@@ -170,7 +190,7 @@ if $DELETED; then
     bash "$SCRIPT_DIR/merge-log-entry.sh" "$log" "$LOG_DESCRIPTION"
   done
   echo "[post-write] Running post-edit checks ($POST_EDIT_FLAG)"
-  bash "$SCRIPT_DIR/post-edit.sh" "$POST_EDIT_FLAG"
+  run_post_edit
   echo "[post-write] ✓ Deletion logged (scope: $SCOPE)"
   exit 0
 fi
@@ -276,6 +296,6 @@ fi
 
 # ── Step 3: Post-edit checks ──────────────────────────────────────
 echo "[post-write] Running post-edit checks ($POST_EDIT_FLAG)"
-bash "$SCRIPT_DIR/post-edit.sh" "$POST_EDIT_FLAG"
+run_post_edit
 
 echo "[post-write] ✓ Complete (scope: $SCOPE)"
