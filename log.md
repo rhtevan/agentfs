@@ -2,6 +2,24 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-11 14:45
+- SKILL.md: S9 console-plugin spec; stage table + teardown row; Step 6 enable ODF console plugin (merge-patch warning); Notes (CLI install hides ODF pages, enable odf-console only); T9; Error Handling + Troubleshooting rows; Supporting Files stage list (skills/crc-odf-mcg-config/SKILL.md)
+
+## 2026-12-11 14:44
+- setup.sh: dispatch console-plugin stage (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-11 14:43
+- setup.sh: status reports console plugin enabled/disabled (skills/crc-odf-mcg-config/scripts/setup.sh)
+- setup.sh: teardown removes odf-console from spec.plugins (guarded JSON patch) before deleting the operator (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-11 14:42
+- setup.sh: teardown --dry-run plans removal of odf-console from spec.plugins (skills/crc-odf-mcg-config/scripts/setup.sh)
+- setup.sh: console-plugin stage (guarded JSON-patch append of odf-console to consoles.operator spec.plugins, dry-run CONVERGED/PENDING, rollout + clusteroperator wait, duplicate check, odf-client-console conflict warning) (skills/crc-odf-mcg-config/scripts/setup.sh)
+- setup.sh: accept console-plugin stage; CONSOLE_PLUGIN/CONSOLE_TIMEOUT env; usage() prints full header (skills/crc-odf-mcg-config/scripts/setup.sh)
+
+## 2026-12-11 14:40
+- setup.sh: header docs for console-plugin stage, ODF_CONSOLE_PLUGIN env, teardown note; trace version 1.4.0 (skills/crc-odf-mcg-config/scripts/setup.sh)
+
 ## 2026-12-09 14:53
 - crc-baseline-alerts: boot write burst fragments etcd (cause isolated, Prometheus timeline); etcdDatabaseHighFragmentationRatio dropped + replaced by >1 GiB rule in crc-post-setup-config 1.7.0; defrag 2026-12-09 263→128 MB (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
 

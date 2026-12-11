@@ -16,11 +16,20 @@
 #               then sets NooBaa spec.disableCoreHA=true (single core pod — the
 #               HA standby is never Ready on CRC and fires
 #               KubeStatefulSetReplicasMismatch). MCG_CORE_HA=true keeps HA.
+#   console-plugin
+#               Enable the 'odf-console' ConsolePlugin in
+#               consoles.operator.openshift.io/cluster spec.plugins. OLM never
+#               enables plugins (only the OperatorHub UI install does), so a
+#               CLI install leaves Storage → Data Foundation hidden. Appends
+#               with a JSON patch guarded by a 'test' op — never replaces the
+#               list. Does NOT enable 'odf-client-console' (same nav ids and
+#               routes; for ODF client clusters only).
 #   obc-test    Create namespace mcg-obc-test + ObjectBucketClaim, run an S3
 #               put/get/list/delete round trip (scripts/s3probe.py, stdlib SigV4, UBI9 python pod,
 #               PSA restricted), then delete the test namespace it created.
 #   status      Read-only state report.
-#   teardown    Delete StorageCluster (MCG), ODF Subscription + CSVs,
+#   teardown    Remove 'odf-console' from console spec.plugins, delete
+#               StorageCluster (MCG), ODF Subscription + CSVs,
 #               OperatorGroup, namespace, Retained PVs. Refuses while any
 #               ObjectBucketClaim exists. Requires CONFIRM=yes. Does NOT revert
 #               the CSISnapshot capability (impossible) nor delete ODF CRDs.
@@ -31,6 +40,7 @@
 # Environment:
 #   MIN_FREE_GB   Disk pre-check threshold (default 80).
 #   ODF_CHANNEL   Subscription channel (default stable-5.0).
+#   ODF_CONSOLE_PLUGIN  ConsolePlugin to enable (default odf-console).
 #
 # Exit codes: 0 success · 1 error · 2 usage
 #
@@ -39,7 +49,7 @@
 set -euo pipefail
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-odf-mcg-config" "1.3.0" 2>/dev/null || true
+trace_init "crc-odf-mcg-config" "1.4.0" 2>/dev/null || true
 SKILL_NAME="crc-odf-mcg-config"
 NOISE_ALERT="ODFNodeMTULessThan9000"
 NOISE_COMMENT="Jumbo frames (MTU 9000) are irrelevant on single-node CRC (crc-odf-mcg-config)"
@@ -60,12 +70,14 @@ DB_SC="${DB_STORAGECLASS:-crc-csi-hostpath-provisioner}"
 MCG_TIMEOUT="${MCG_TIMEOUT:-900}"
 MCG_CORE_HA="${MCG_CORE_HA:-false}"
 CSV_TIMEOUT="${CSV_TIMEOUT:-900}"
+CONSOLE_PLUGIN="${ODF_CONSOLE_PLUGIN:-odf-console}"
+CONSOLE_TIMEOUT="${CONSOLE_TIMEOUT:-600}"
 
-usage() { sed -n '2,19p' "$0"; }
+usage() { awk 'NR > 1 && /^#/ {print; next} NR > 1 {exit}' "$0"; }
 STAGE=""; DRY=false
 for a in "$@"; do
   case "$a" in
-    precheck|install|snapshot-capability|mcg|obc-test|status|teardown) [[ -z "$STAGE" ]] || { usage >&2; exit 2; }; STAGE="$a" ;;
+    precheck|install|snapshot-capability|mcg|console-plugin|obc-test|status|teardown) [[ -z "$STAGE" ]] || { usage >&2; exit 2; }; STAGE="$a" ;;
     --dry-run) DRY=true ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $a" >&2; usage >&2; exit 2 ;;
@@ -373,6 +385,79 @@ EOF
   trace_step 3 "mcg" 0 "" 2>/dev/null || true
 }
 
+# ── Console plugin ─────────────────────────────────────────────────────
+# OLM only registers ConsolePlugins; the OperatorHub UI install page is what
+# adds them to spec.plugins. A CLI install therefore leaves the ODF pages
+# hidden. Patches are JSON patches guarded by a 'test' op on the current list:
+# a merge patch would REPLACE the list and disable every other plugin.
+CONSOLE_OP="consoles.operator.openshift.io/cluster"
+plugins_json()      { oc get "$CONSOLE_OP" -o jsonpath='{.spec.plugins}' 2>/dev/null || true; }
+plugin_registered() { oc get consoleplugin "$1" >/dev/null 2>&1; }
+plugin_count() {  # name → occurrences in spec.plugins
+  plugins_json | python3 -c 'import json, sys; r = sys.stdin.read().strip(); print((json.loads(r) if r else []).count(sys.argv[1]))' "$1"
+}
+plugin_enabled() { [[ "$(plugin_count "$1")" -gt 0 ]]; }
+plugin_patch() {  # add|remove name → guarded JSON patch
+  plugins_json | python3 -c '
+import json, sys
+op, name = sys.argv[1], sys.argv[2]
+r = sys.stdin.read().strip()
+cur = json.loads(r) if r else None
+if op == "add":
+    p = ([{"op": "add", "path": "/spec/plugins", "value": [name]}] if cur is None else
+         [{"op": "test", "path": "/spec/plugins", "value": cur},
+          {"op": "add", "path": "/spec/plugins/-", "value": name}])
+else:
+    idx = sorted((i for i, v in enumerate(cur or []) if v == name), reverse=True)
+    p = [{"op": "test", "path": "/spec/plugins", "value": cur}] + [{"op": "remove", "path": "/spec/plugins/%d" % i} for i in idx]
+print(json.dumps(p))' "$@"
+}
+console_co_ok() {  # clusteroperator console Available=True Degraded=False Progressing=False
+  [[ "$(oc get co console -o jsonpath='{.status.conditions[?(@.type=="Available")].status}/{.status.conditions[?(@.type=="Degraded")].status}/{.status.conditions[?(@.type=="Progressing")].status}' 2>/dev/null)" == "True/False/False" ]]
+}
+
+stage_console_plugin() {
+  echo ""; echo "== console-plugin =="
+  local other="odf-client-console"
+  if plugin_enabled "$other"; then
+    echo "   ⚠️  $other is also enabled — it registers the same Storage nav ids and /odf routes as $CONSOLE_PLUGIN; disable it unless this is an ODF client cluster"
+  fi
+  if $DRY; then
+    plugin_registered "$CONSOLE_PLUGIN" || plan "! ConsolePlugin $CONSOLE_PLUGIN not found — run 'install' first; apply will stop"
+    if plugin_enabled "$CONSOLE_PLUGIN"; then plan "= console plugin $CONSOLE_PLUGIN enabled"
+    else plan "+ console plugin $CONSOLE_PLUGIN (append to $CONSOLE_OP spec.plugins; console pods roll out)"; fi
+    return
+  fi
+  plugin_registered "$CONSOLE_PLUGIN" || die "ConsolePlugin $CONSOLE_PLUGIN not found — run 'install' first."
+  if plugin_enabled "$CONSOLE_PLUGIN"; then
+    echo "   ✅ console plugin $CONSOLE_PLUGIN already enabled"
+  else
+    local before gen0 patch out
+    before=$(plugins_json)
+    gen0=$(oc get deploy console -n openshift-console -o jsonpath='{.metadata.generation}' 2>/dev/null || echo 0)
+    patch=$(plugin_patch add "$CONSOLE_PLUGIN") || die "Could not build the plugins patch."
+    out=$(oc patch "$CONSOLE_OP" --type=json -p "$patch" 2>&1) \
+      || die "Patch failed (plugins list changed concurrently? re-run): $out"
+    echo "   ✅ $CONSOLE_PLUGIN appended to spec.plugins (before: $before)"
+    wait_for "console deployment updated by console-operator" 180 bash -c \
+      "[[ \"\$(oc get deploy console -n openshift-console -o jsonpath='{.metadata.generation}')\" != \"$gen0\" ]]" \
+      || echo "   ⚠️  console deployment generation unchanged after 180s (operator may apply it later)"
+  fi
+  wait_for "console rollout complete" "$CONSOLE_TIMEOUT" bash -c \
+    "oc rollout status deploy/console -n openshift-console --timeout=60s >/dev/null 2>&1" \
+    || die "console deployment did not finish rolling out. Inspect: oc get pods -n openshift-console"
+  wait_for "clusteroperator console Available, not Degraded/Progressing" "$CONSOLE_TIMEOUT" console_co_ok \
+    || die "clusteroperator console not healthy: $(oc get co console -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}')"
+  [[ "$(plugin_count "$CONSOLE_PLUGIN")" -eq 1 ]] || die "$CONSOLE_PLUGIN appears $(plugin_count "$CONSOLE_PLUGIN") times in spec.plugins."
+  if [[ "$(oc get deploy odf-console -n "$NS" -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" -ge 1 ]] 2>/dev/null; then
+    echo "   ✅ plugin backend deploy/odf-console ready"
+  else
+    echo "   ⚠️  plugin backend deploy/odf-console not ready — the Data Foundation pages will fail to load"
+  fi
+  echo "   ✅ Reload the browser: Storage → Data Foundation / Storage cluster / Object storage"
+  trace_step 7 "console_plugin" 0 "" 2>/dev/null || true
+}
+
 TEST_NS="mcg-obc-test"
 TEST_IMAGE="${TEST_IMAGE:-registry.access.redhat.com/ubi9/python-312:latest}"
 
@@ -465,6 +550,7 @@ stage_teardown() {
     oc get operatorgroup -n "$NS" -o name 2>/dev/null | while read -r g; do echo "   - $g"; done
     oc get ns "$NS" >/dev/null 2>&1 && plan "- namespace $NS"
     for v in $pvs; do plan "- PV $v (Retain)"; done
+    if plugin_enabled "$CONSOLE_PLUGIN"; then plan "- console plugin $CONSOLE_PLUGIN (from $CONSOLE_OP spec.plugins)"; fi
     expire_silences "$NOISE_ALERT"
     remove_restart_alert_tuning
     echo "   (kept: CSISnapshot capability — cannot be disabled; ODF CRDs)"
@@ -472,6 +558,13 @@ stage_teardown() {
   fi
   [[ -z "$obcs" ]] || die "ObjectBucketClaims still exist: $obcs — remove their consumers first."
   [[ "${CONFIRM:-}" == "yes" ]] || die "teardown deletes MCG and all bucket data. Re-run with CONFIRM=yes after user approval."
+  if plugin_enabled "$CONSOLE_PLUGIN"; then
+    local pout
+    # Remove before the ConsolePlugin disappears with the operator (a dangling name makes the console report a failed plugin).
+    pout=$(oc patch "$CONSOLE_OP" --type=json -p "$(plugin_patch remove "$CONSOLE_PLUGIN")" 2>&1) \
+      && echo "   ✅ console plugin $CONSOLE_PLUGIN removed from spec.plugins" \
+      || echo "   ⚠️  could not remove console plugin $CONSOLE_PLUGIN: $pout"
+  fi
   expire_silences "$NOISE_ALERT"
   remove_restart_alert_tuning
   if oc get storagecluster "$SC_NAME" -n "$NS" >/dev/null 2>&1; then
@@ -496,6 +589,7 @@ stage_status() {
   csv_table | sed 's/^/   CSV:           /'
   echo "   StorageCluster: $(sc_phase)  NooBaa: $(nb_phase)"
   bs_table | sed 's/^/   BackingStore:  /'
+  echo "   Console plugin: $CONSOLE_PLUGIN $(plugin_enabled "$CONSOLE_PLUGIN" && echo enabled || echo 'disabled (run console-plugin)')"
   oc get pvc -n "$NS" --no-headers 2>/dev/null | awk '{printf "   PVC:           %s %s %s\n",$1,$2,$4}'
   oc get pods -n "$NS" --no-headers 2>/dev/null | awk '{printf "   Pod:           %s %s %s\n",$1,$2,$3}'
   return 0
@@ -508,6 +602,7 @@ case "$STAGE" in
   install)  stage_install ;;
   snapshot-capability) stage_snapshot_capability ;;
   mcg)      stage_mcg ;;
+  console-plugin) stage_console_plugin ;;
   obc-test) stage_obc_test ;;
   teardown) stage_teardown ;;
   status)   stage_status ;;

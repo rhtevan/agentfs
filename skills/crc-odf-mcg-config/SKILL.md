@@ -4,7 +4,7 @@ description: >
   install mcg, odf mcg standalone, object storage crc, noobaa
 user-invocable: true
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   model-tier: T3
   tags: [openshift, crc, odf, mcg, noobaa, object-storage, s3, obc]
 ---
@@ -33,6 +33,7 @@ Verified on CRC 2.65.0 / OCP 5.0.0 with odf-operator v5.0.0-rhodf.
 | S6 | `obc-test` proves S3 PUT/GET/LIST/DELETE through an OBC and leaves no namespace behind | `obc-test` output |
 | S7 | Every apply stage supports `--dry-run` with `DRY_RUN_RESULT=CONVERGED\|PENDING`; second runs are CONVERGED | dry-run after apply |
 | S8 | `teardown` refuses while any OBC exists or without `CONFIRM=yes`; deletes Retained PVs | `teardown --dry-run` |
+| S9 | `console-plugin` adds `odf-console` exactly once to `consoles.operator.openshift.io/cluster` `spec.plugins` with a `test`-guarded JSON patch (every existing plugin kept); never enables `odf-client-console`; waits for console rollout and clusteroperator `console` Available / not Degraded; `teardown` removes it | `console-plugin --dry-run` CONVERGED |
 
 ## Rules
 
@@ -63,9 +64,10 @@ Script: `bash ~/.agents/skills/crc-odf-mcg-config/scripts/setup.sh <stage> [--dr
 | `install` | `openshift-storage` namespace, OwnNamespace OperatorGroup, `odf-operator` Subscription; waits for all CSVs (~2 min) |
 | `snapshot-capability` | Enables `CSISnapshot` (CRC lacks it; ocs-operator crash-loops without it). `CONFIRM=yes` |
 | `mcg` | MCG-standalone StorageCluster; waits NooBaa / BackingStore / StorageCluster Ready (~2 min); disables core HA (`MCG_CORE_HA=true` keeps it) |
+| `console-plugin` | Enables the `odf-console` ConsolePlugin (Storage → Data Foundation, Storage cluster, Object storage pages); console pods roll out (~1 min) |
 | `obc-test` | Temporary OBC + S3 round trip (`scripts/s3probe.py`), then cleanup |
 | `status` | Read-only report |
-| `teardown` | Removes MCG + ODF + namespace + Retained PVs. `CONFIRM=yes` |
+| `teardown` | Removes `odf-console` from `spec.plugins`, MCG + ODF + namespace + Retained PVs. `CONFIRM=yes` |
 
 ### Step 1 — Pre-check
 
@@ -116,6 +118,20 @@ bash ~/.agents/skills/crc-odf-mcg-config/scripts/setup.sh mcg --dry-run
 Done when: `✅ S3 round trip (PUT/GET/LIST/DELETE) …`,
 `✅ OBC and test namespace deleted` and `DRY_RUN_RESULT=CONVERGED`.
 
+### Step 6 — Enable the ODF console plugin
+
+```bash
+bash ~/.agents/skills/crc-odf-mcg-config/scripts/setup.sh console-plugin --dry-run
+bash ~/.agents/skills/crc-odf-mcg-config/scripts/setup.sh console-plugin
+```
+
+- Dry-run `CONVERGED` → skip the apply. `PENDING` → run the apply.
+- Tell the user the console pods roll out (a brief console outage) and to reload the browser.
+- Done when: `✅ console rollout complete`, `✅ clusteroperator console Available, not Degraded/Progressing`
+  and a second `--dry-run` prints `= console plugin odf-console enabled` / `DRY_RUN_RESULT=CONVERGED`.
+- NEVER enable `odf-console` with `oc patch --type=merge` and a `plugins:` list — a merge patch
+  replaces the whole list and disables every other console plugin.
+
 ## Consuming a bucket
 
 ```yaml
@@ -165,7 +181,14 @@ The OBC creates a ConfigMap (`BUCKET_HOST=s3.openshift-storage.svc`,
   `objectbucket.io/finalizer` on the Secret.
 - UBI9 `curl` 7.76.1 `--aws-sigv4` gets HTTP 403 from NooBaa (no
   `x-amz-content-sha256`); `s3probe.py` implements SigV4 with the Python stdlib.
-- ODF creates the `odf-console` ConsolePlugin but does not enable it in the console.
+- **ODF console pages are hidden after a CLI install.** OLM only registers ConsolePlugins
+  (`odf-console` from odf-operator, `odf-client-console` from ocs-client-operator); only the
+  OperatorHub UI install page adds a plugin to `spec.plugins`. odf-operator does not self-enable
+  (unlike NetObserv, COO UIPlugins or Lightspeed). The `console-plugin` stage enables `odf-console`.
+- **Enable `odf-console` only.** `odf-client-console` is for ODF *client* clusters (consuming a remote
+  provider via StorageClient; none exists in MCG standalone) and registers the same nav ids
+  (`odfdashboard`, `storage-object`) and `/odf/object-storage` routes — enabling both clashes.
+  The stage warns if it finds `odf-client-console` enabled.
 
 ## Tests
 
@@ -179,6 +202,7 @@ The OBC creates a ConfigMap (`BUCKET_HOST=s3.openshift-storage.svc`,
 | T6 | S6 | `setup.sh obc-test` | `✅ S3 round trip …`, `✅ OBC and test namespace deleted` |
 | T7 | S7 | every apply stage `--dry-run` after apply | `DRY_RUN_RESULT=CONVERGED` |
 | T8 | S8 | `setup.sh teardown` with an OBC present, or without `CONFIRM` | exit 1, nothing deleted |
+| T9 | S9 | `setup.sh console-plugin --dry-run` after apply; `oc get consoles.operator.openshift.io cluster -o jsonpath='{.spec.plugins}'` | `= console plugin odf-console enabled`, `DRY_RUN_RESULT=CONVERGED`; `odf-console` once, all prior plugins present |
 
 T3 and T4 apply only on a cluster where the capability is still missing.
 The capability is irreversible, so they are not repeatable on this CRC.
@@ -193,6 +217,9 @@ The capability is irreversible, so they are not repeatable on this CRC.
 | `teardown` while OBCs exist | exit 1, nothing deleted | Tear down the consumers first (crc-logging-config) |
 | Alertmanager unreachable while silencing | `⚠️ could not create silence …`, stage continues | Report the warning; re-run `mcg` later |
 | Re-run of any apply stage | Idempotent (`=` lines, `DRY_RUN_RESULT=CONVERGED`) | None |
+| `console-plugin`: ConsolePlugin `odf-console` missing | exit 1 at the stage | Run `install` first |
+| `console-plugin`: patch rejected (`test` op failed) | exit 1, list unchanged (another actor changed `spec.plugins` meanwhile) | Re-run the stage |
+| `console-plugin`: rollout / clusteroperator timeout | exit 1 with the conditions | Report the `❌` line; inspect `oc get pods -n openshift-console` |
 | Unknown stage | exit 2 (usage) | Fix the command |
 
 ## Troubleshooting
@@ -206,11 +233,13 @@ The capability is irreversible, so they are not repeatable on this CRC.
 | `ODFCorePodRestarted` firing (one per pod) after every `crc start` | The rule counts any restart in 24h; a VM boot restarts every pod | `mcg` replaces it with `ODFCorePodCrashLooping`; re-run `mcg` |
 | `ODFCorePodCrashLooping` firing | An ODF core pod restarted more than 2 times in 1h (a real crash loop) | `oc logs -n openshift-storage <pod> --previous`; check events |
 | `curl --aws-sigv4` gets HTTP 403 | UBI9 curl 7.76.1 omits `x-amz-content-sha256` | Use `scripts/s3probe.py` |
+| No Storage → Data Foundation menu after install | `odf-console` not in `spec.plugins` (CLI install) | Step 6 (`console-plugin`); reload the browser |
+| Duplicate "Data Foundation" / "Object storage" entries | `odf-client-console` enabled alongside `odf-console` | Remove `odf-client-console` from `spec.plugins` with a JSON patch (user approval) |
 | Namespace stuck `Terminating`; Secret has `objectbucket.io/finalizer` | The namespace was deleted before its OBC | Delete the OBC first and wait for its Secret. Remove the finalizer only with user approval |
 
 ## Supporting Files
 
-- scripts/setup.sh → stages `precheck`, `install`, `snapshot-capability`, `mcg`, `obc-test`, `status`, `teardown` (apply stages support `--dry-run`)
+- scripts/setup.sh → stages `precheck`, `install`, `snapshot-capability`, `mcg`, `console-plugin`, `obc-test`, `status`, `teardown` (apply stages support `--dry-run`)
 - scripts/s3probe.py → stdlib SigV4 S3 client used by `obc-test` (PUT/GET/LIST/DELETE)
 
 ## Changelog
