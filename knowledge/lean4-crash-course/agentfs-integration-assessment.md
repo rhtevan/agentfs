@@ -15,6 +15,11 @@ pure decision cores**, measured against a no-Lean baseline first.
 **Kill criterion:** Lean finds zero defects that mutation testing,
 differential testing and property-based testing did not already find.
 
+**Update 2026-12-11:** the first candidate, plab-jail, was ruled out by
+its baseline (see the end of this page). **Lean work in AgentFS is
+paused** until a candidate passes the fit check below *after reading its
+code*. No current AgentFS component does.
+
 ## Context
 
 AgentFS already has four layers of assurance:
@@ -48,7 +53,7 @@ If any one is missing, a cheaper tool wins.
 
 | Candidate | Unbounded | Irreversible | Pure | Verdict |
 |-----------|:---------:|:------------:|:----:|---------|
-| `plab-jail` path normalization (`..`, symlink-free canonicalization, prefix check) | ✅ | ✅ | ✅ | **Best candidate** |
+| `plab-jail` (`jail.py`) | ✅ | ✅ | ❌ `_inside` calls `realpath` (filesystem); the real risk is guessing what a raw bash command touches | **Poor fit, ruled out by baseline.** First rated "best candidate" from its name alone |
 | Complex trace checkers over unbounded JSONL traces (ordering/temporal rules) | ✅ | ⚠️ | ✅ | Candidate if rules grow |
 | AGENTS.md rule consistency (no two rules contradict) | ✅ | ⚠️ | ✅ | Fits, but Z3 / Alloy / TLA+ are cheaper |
 | QOO scorer arithmetic (S1) | ❌ bounded | ❌ | ✅ | Low value: exhaustive tests suffice |
@@ -139,13 +144,63 @@ decide explicitly whether `UNPROVEN`/`ERROR` block or warn.
 
 ## Experiment plan
 
+0. **Fit check (read the code):** confirm the core is pure, takes
+   structured input, and holds the risk. A name or description is not
+   enough (see the lesson at the end of this page).
 1. **Baseline (no Lean):** mutation probe + PBT + differential tests on
-   `plab-jail` path normalization and one trace checker. Record defects.
+   each candidate that passed step 0. Record defects. *(Done for
+   plab-jail, which should have failed step 0.)*
 2. **Lean arm:** claim → validate → `def` → prove → `lake comparator`.
    T4 proves; claims frozen and hashed before proof search.
 3. **Measure:** novel defects, hours spent, claim-review time, token cost.
 4. **Kill** if novel defects = 0. **Continue** only for cores that meet
    all three criteria.
+
+## Baseline result: plab-jail (2026-12-11)
+
+Step 1 ran against `plab-jail` v1.2.4 (`jail.py`, Python), using
+stdlib-only harnesses. plab-jail itself was not modified.
+
+| Technique | Result |
+|-----------|--------|
+| Existing suite | 88 / 88 pass |
+| Mutation probe | 10 / 16 mutants killed. The important survivor: dropping the trailing-slash guard in `_inside` lets the `write` tool reach a sibling sandbox (`…/r1-sibling/x`). `write`/`edit` run outside bubblewrap, so this is a high-value missing test. The other survivors are mitigated by bubblewrap or redundant with other checks |
+| Differential (`_inside` vs `Path.is_relative_to`) | 4000 random paths (symlinks, `..`, sibling prefix): **0 disagreements** |
+| Property (outside targets must be blocked) | 111 cases, **38 bypasses** of the advisory shell check across 9 encodings, all from shell expansion and directory changes that a text-level check cannot see. Details are in the parked local report, not published here. The hard boundary (bubblewrap) still holds; the advisory layer's stated contract does not |
+
+**Reading:** the path check (`_inside`) was already correct. Every defect was
+either a test gap (found by mutation) or shell-string tokenization
+(bash semantics, approach D, impractical in Lean). A Lean proof of
+`_inside` would have found none of them. For this candidate, the
+experiment points to **kill**: the cheap tools found everything that
+mattered.
+
+The Lean side produced one more data point. Compiling this bundle's
+examples on Lean 4.36.0 exposed a silent `String.Slice` bug in
+`parseSignal`. Ordinary `#guard` tests caught it, not a proof (see
+[Bash to Lean Translation](./bash-to-lean-translation.md)).
+
+**Status:** the plab-jail hardening (the missing sibling-sandbox write
+test, and tightening the shell checks) is **parked**. It is a separate
+security task, not Lean work.
+
+## Lesson: read the code before naming a candidate
+
+plab-jail was rated the "best candidate" (✅✅✅) based on its name ("path
+normalization") and plugin description. Once its code was read, the
+rating fell apart:
+
+- It is Python, and `_inside` calls `os.path.realpath`, which reads the
+  real filesystem. That is not pure logic.
+- The risky part is not path normalization. It is guessing what a raw
+  bash command string will touch, which needs a model of bash that Lean
+  does not have.
+
+Picking a target from its label is the same mistake as writing a claim
+from a feature title: it skips gap G1 (target → `def`) in
+[Verification Gaps](./verification-gaps.md). The fit check costs
+minutes; skipping it cost a full baseline run and a reversed
+recommendation.
 
 ## Related
 

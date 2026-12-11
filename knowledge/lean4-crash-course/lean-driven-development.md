@@ -43,24 +43,31 @@ Write the spec as a **separate predicate** stating *what*, never *how*. Make
 the separation explicit with a predicate over implementations:
 
 ```lean
+-- shape only; the full, compiled version is in the worked example below
 def ConformsToRule7 (f : Outcome → Action) : Prop := ∀ o, Rule7Spec o (f o)
-theorem gate_ok : ConformsToRule7 gate := by …
+theorem gate_ok : ConformsToRule7 gate := by sorry
 ```
 One frozen spec can then check several implementations (a model of a bash
 script, a compiled Lean core, an agent-proposed alternative).
 
 ## Worked example: AgentFS Rule 7 (Dry-Run Gate)
 
-*(Illustrative, uncompiled.)* Prose: CONVERGED → skip apply; PENDING → apply;
+*(Compiled with Lean 4.36.0. The blocks run in order: the second
+`Rule7Spec` replaces the first, and `ConformsToRule7` is the definition
+from the previous section. `gate_ok` depends only on `propext`.)*
+Prose: CONVERGED → skip apply; PENDING → apply;
 any other value, no signal line, or non-zero exit → STOP.
 
 **Formalize, first attempt**
 ```lean
 inductive Signal where | converged | pending | unknown
+  deriving DecidableEq, Repr
 inductive Action where | skipApply | apply | stop
+  deriving DecidableEq, Repr
 structure Outcome where
   exitCode : Nat
   signal   : Option Signal          -- none = no signal line
+  deriving DecidableEq, Repr
 
 def Rule7Spec (o : Outcome) (a : Action) : Prop :=
   (a = .apply     → o.exitCode = 0 ∧ o.signal = some .pending) ∧
@@ -70,13 +77,22 @@ def Rule7Spec (o : Outcome) (a : Action) : Prop :=
 **Validate: mutation probe finds the spec too weak.** `def gate _ := .stop`
 satisfies it: both clauses are one-way implications that `.stop` never
 triggers. An agent that never applies anything would be "compliant".
+The probe can itself be a theorem; this one compiles:
+
+```lean
+theorem always_stop_passes_weak : ∀ o, Rule7Spec o .stop := by
+  intro o; simp [Rule7Spec]
+```
+
+A spec you can prove for a do-nothing implementation is too weak.
 
 **Fix with two-way rules**
 ```lean
 def Rule7Spec (o : Outcome) (a : Action) : Prop :=
   (a = .apply     ↔ o.exitCode = 0 ∧ o.signal = some .pending) ∧
   (a = .skipApply ↔ o.exitCode = 0 ∧ o.signal = some .converged)
-example : gate ⟨0, some .pending⟩ = .apply := by decide
+-- after `gate` is defined (next block):
+-- example : gate ⟨0, some .pending⟩ = .apply := by decide
 ```
 
 **Implement**
@@ -87,6 +103,8 @@ def gate (o : Outcome) : Action :=
   | some .converged => .skipApply
   | some .pending   => .apply
   | _               => .stop
+
+example : gate ⟨0, some .pending⟩ = .apply := by decide   -- scenario row
 ```
 
 **Prove** (exhaustive case analysis)

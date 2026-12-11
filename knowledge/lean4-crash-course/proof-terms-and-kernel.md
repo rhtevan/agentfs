@@ -85,19 +85,39 @@ theorem four : 2 + 2 = 4 := rfl
 | **Goal states** (`⊢ …` after each tactic) | editor / language server | humans and agent loops, as feedback |
 | **Proof term** (`#print name`) | compiled `.olean` | only the kernel; treat like a binary |
 
-Example tactic script with goal states *(illustrative, uncompiled)*:
+Example tactic script with goal states *(compiled with Lean 4.36.0; the
+goal-state comments are the real output of `trace_state`)*:
 
 ```lean
+def retryAllowed (failures : Nat) : Bool := failures < 2
+
 theorem no_third_try (n : Nat) (h : n ≥ 2) : retryAllowed n = false := by
   -- n : Nat,  h : n ≥ 2  ⊢  retryAllowed n = false
   unfold retryAllowed      -- ⊢ decide (n < 2) = false      (white-box: opened the def)
-  simp                     -- ⊢ 2 ≤ n                       (approximately)
+  simp                     -- ⊢ 2 ≤ n
   omega                    -- no goals ✓
 ```
 
-A failing case shows up as a specific leftover goal, e.g.
-`⊢ Action.stop = Action.apply ↔ True`, which pinpoints where implementation and
-spec disagree.
+A failing proof shows up as named leftover goals. Running the
+[LDD](./lean-driven-development.md) `gate_ok` proof against the mutant
+`fun _ => .stop` reports (real Lean 4.36.0 output):
+
+```text
+error: unsolved goals
+case pos.some.converged
+rc : Nat
+h : rc = 0
+⊢ False
+
+case pos.some.pending
+rc : Nat
+h : rc = 0
+⊢ False
+```
+
+The goal itself is just `False`. The **case name** tells you where the
+implementation and spec disagree: exit code 0 (`pos`) with signal
+`converged` or `pending`. That pair of inputs is the counterexample.
 
 ## Five ways proofs are generated
 
@@ -121,11 +141,17 @@ trusts the compiler and adds an axiom.
 
 ## Claim and proof in separate files (governance)
 
+Two files, shown together *(a layout sketch, not one compilable file;
+the full proof is in [LDD](./lean-driven-development.md))*:
+
 ```lean
 -- Challenge.lean (frozen by the spec owner, hashed)
 theorem gate_ok : ConformsToRule7 gate := sorry
--- Solution.lean (submitted by the prover)
-theorem gate_ok : ConformsToRule7 gate := by …
+-- Solution.lean (submitted by the prover): same statement, real proof
+theorem gate_ok : ConformsToRule7 gate := by
+  unfold ConformsToRule7
+  intro o
+  -- … case analysis as in the LDD worked example
 ```
 `lake comparator` checks the identical claim, permitted axioms, and kernel
 acceptance. See [Axioms and Trust](./axioms-and-trust.md).

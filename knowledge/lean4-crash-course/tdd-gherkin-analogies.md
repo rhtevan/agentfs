@@ -57,7 +57,7 @@ theorem no_third_try (n : Nat) (h : n ≥ 2) :           -- Given (for ALL n)
   unfold retryAllowed; simp; omega                     -- the PROOF
 end BoundedEffort
 ```
-*(Illustrative, uncompiled.)* Gherkin checks 3 rows; the theorem covers every
+*(Compiled with Lean 4.36.0.)* Gherkin checks 3 rows; the theorem covers every
 natural number.
 
 ## Test vs proof

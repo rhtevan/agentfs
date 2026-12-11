@@ -10,8 +10,8 @@ timestamp: 2026-12-11T16:55:00-05:00
 
 ## The idea in programmer terms
 
-```lean
-theorem noThirdTry : <claim> := <proof>
+```text
+theorem noThirdTry : <claim> := <proof>        -- schematic, not Lean syntax
 ```
 reads like
 ```kotlin
@@ -58,7 +58,7 @@ provable claim.
 
 ## Concrete example: bounded retries
 
-*(Illustrative, uncompiled.)*
+*(Compiled with Lean 4.36.0; `#print axioms no_third_try` reports `[propext]`.)*
 
 ```lean
 def retryAllowed (failures : Nat) : Bool := failures < 2      -- program

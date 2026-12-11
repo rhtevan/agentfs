@@ -45,19 +45,53 @@ case "$sig" in
 esac
 ```
 
-Lean model of the decision core *(illustrative, uncompiled)*:
+Lean model of the decision core *(compiled with Lean 4.36.0, on top of
+the types and `gate` from the
+[Lean-Driven Development](./lean-driven-development.md) worked example)*:
 ```lean
 def parseSignal (stdout : String) : Option Signal :=
   let key := "DRY_RUN_RESULT="
   match ((stdout.splitOn "\n").filter (·.startsWith key)).getLast? with
   | none      => none
-  | some line => match line.drop key.length with
+  | some line => match (line.drop key.length).toString with  -- .toString matters, see below
     | "CONVERGED" => some .converged
     | "PENDING"   => some .pending
     | _           => some .unknown
 
 def decideAction (rc : Nat) (stdout : String) : Action := gate ⟨rc, parseSignal stdout⟩
+
+#guard decideAction 0 "noise\nDRY_RUN_RESULT=PENDING\n" == .apply
+#guard decideAction 0 "DRY_RUN_RESULT=CONVERGED"        == .skipApply
+#guard decideAction 2 "DRY_RUN_RESULT=PENDING"          == .stop
+#guard decideAction 0 "DRY_RUN_RESULT=PENDING-partial"  == .stop
+#guard decideAction 0 "DRY_RUN_RESULT=PENDING\r"        == .stop
 ```
+
+`#guard` evaluates a `Bool` at compile time and fails the build if it is
+false. It works like an assertion in a unit test, not like a proof.
+
+### Real defect found while compiling this page
+
+The first draft used `match line.drop key.length with`. It **compiled
+without warnings on Lean 4.36.0**, but every signal parsed as
+`.unknown`, so `decideAction` always returned `.stop`. The cause:
+`String.drop` now returns a `String.Slice`, and matching a slice against
+the string literal `"PENDING"` never succeeds. Adding `.toString` fixed it.
+
+Lessons:
+
+- **`gate_ok` still proved.** The theorem covers `gate`, not
+  `parseSignal`. Proofs say nothing about code outside the claim (gap G1,
+  see [Verification Gaps](./verification-gaps.md)).
+- **Test the unproven glue.** The `#guard` lines caught the bug in seconds.
+  The parser around the proven core needs ordinary tests or its own
+  theorem.
+- **Toolchain churn is real.** The same source changed meaning between
+  Lean releases without a compile error. Pin `lean-toolchain` and re-run
+  the tests on every upgrade.
+- **Fail-safe can hide failure.** "Always stop" looks safe, so nothing
+  crashed. Only a positive test (`PENDING → apply`) exposed it, the same
+  pattern as the mutation probe in LDD.
 
 Differential testing (same inputs to both):
 

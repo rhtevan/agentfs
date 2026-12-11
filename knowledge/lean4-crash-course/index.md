@@ -6,8 +6,10 @@ precise terms and analogies: claims as types, proofs as terms, the
 trusted kernel and its axioms, and the three layers (spec, `def`,
 conformance claim). It also covers Lean-Driven Development, turning
 bash into Lean, the verification gaps, the AI prover landscape and a
-critical assessment for AgentFS. Lean code in this bundle is
-illustrative and has not been compiled.
+critical assessment for AgentFS. The Lean code has been compiled with
+Lean 4.36.0, except for blocks labelled as sketches. Compiling it
+exposed a real silent bug, described in
+[Bash to Lean Translation](bash-to-lean-translation.md).
 
 ## Reading path
 
