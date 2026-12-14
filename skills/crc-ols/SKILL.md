@@ -7,7 +7,7 @@ description: >
 argument-hint: "install | list | add-provider | switch-provider PROVIDER MODEL | remove-provider PROVIDER | rotate-key PROVIDER"
 metadata:
   author: agentfs
-  version: "3.10.1"
+  version: "3.10.3"
   model-tier: T3
   tags: [openshift, crc, lightspeed, ols, llm, provider-management, credentials, rotation]
   related_skills: [gcp-vertex-models, goose-corp-provider, crc-ctl, skupper-model-provider]
@@ -247,6 +247,8 @@ spec:
         location: $LOCATION
       models:
       - name: $MODEL
+        parameters:
+          maxTokensForResponse: 16384
   ols:
     defaultModel: $MODEL
     defaultProvider: google-anthropic
@@ -255,6 +257,8 @@ EOF
 ```
 
 > **Important — `maxIterations: 20`:** This is a required tuning for the Vertex AI Anthropic provider. See [Tunings](#tunings-for-vertex-ai-anthropic-provider) below.
+>
+> **Important — `maxTokensForResponse: 16384`:** Without it, the service default of 4096 makes large prompts return empty answers. See [Tuning: maxTokensForResponse](#tuning-maxtokensforresponse).
 
 ### Phase 4 — Verify deployment
 
@@ -720,6 +724,41 @@ oc patch olsconfig cluster --type=merge -p '{"spec":{"ols":{"maxIterations": 20}
 ```
 
 With `maxIterations: 20`, the model will finish with `model_finished_without_tools` at around iteration 5–6 and never encounter the buggy `tool_choice="none"` final-round code path.
+
+### Tuning: maxTokensForResponse
+
+**Problem:** When `maxTokensForResponse` is unset, the service sends `max_tokens: 4096` to Vertex (`DEFAULT_MAX_TOKENS_FOR_RESPONSE`). The CRD docs say the default is 2048, but the operator omits the field, so the service default applies. With Opus models and large prompts (for example, "validate the following <multi-page design doc>"), the first round hits the cap before it emits any text or tool call. OLS then stores an **empty answer** and reports no error.
+
+**Symptoms:**
+- The console chat shows an endless spinner or a blank answer. Small queries in a fresh chat still work.
+- The failing round always takes about 42–45 seconds, which is how long Opus takes to stream about 4,096 tokens.
+- Logs: `Tool loop iteration 1/20 outcome=model_finished_without_tools ... ai_rounds=0`, then `Storing conversation history`.
+- Audit span `request.completed` has `total_output_tokens` = `0`, and no error status.
+- Follow-ups in the same conversation also come back empty (even "hello"), because the large document stays in the history.
+- OLS does not log Anthropic's `stop_reason`, so the logs never say "max_tokens".
+
+**Fix:** Set the cap per model, at provider index 0 for `google-anthropic`. This rolls the app-server pod, which cancels any in-flight chat.
+
+```bash
+oc patch olsconfig cluster --type=json -p '[
+ {"op":"test","path":"/spec/llm/providers/0/name","value":"google-anthropic"},
+ {"op":"add","path":"/spec/llm/providers/0/models/0/parameters/maxTokensForResponse","value":16384}]'
+# verify: the generated config shows the new cap
+oc get cm olsconfig -n openshift-lightspeed -o jsonpath='{.data.olsconfig\.yaml}' | grep max_tokens_for_response
+```
+
+**Why 16384 and not higher** (from OLS 2.0.2 code):
+- **Hard limit:** `maxTokensForResponse + context_window × toolBudgetRatio` must stay below `context_window`. With the defaults (128000 × 0.5), the cap must be ≤ 63999, or the config fails validation.
+- **Round timeout:** `TOOL_CALL_ROUND_TIMEOUT = 300`s. At about 70–95 tokens per second, one round can produce only about 21–28k tokens. Above that, long answers end with "I could not complete this request in time" instead.
+- **Anthropic SDK guard:** non-streaming calls with `max_tokens > 21333` raise `ValueError`. OLS calls the same model without streaming for the tool-result classifier and the history summarizer. It is unconfirmed whether those calls inherit this cap.
+- **Window reservation:** every request reserves the cap from the context window (`remaining = 128000 − used − cap`).
+- **Safe range:** 16384–20000.
+
+**Verified (2026-12-14, CRC, OCP 5.0.0, operator 2.0.2, `claude-opus-5-5`):**
+- **At 4096:** the same OPP validation prompt came back empty 2 out of 2 times.
+- **At 16384:** Vertex received `max_tokens: 16384` (seen in DEBUG). Round 1 ran 66 seconds, then made tool calls. The request finished with 4 rounds and **1669 output tokens** in 115 seconds.
+
+> **Note:** Since v3.10.3, `install.sh` and the Phase 3 heredoc set `maxTokensForResponse: 16384` when they create the OLSConfig. A cluster installed earlier, or one where the OLSConfig already existed (install skips the create), still needs the patch above.
 
 ### Tuning: introspectionEnabled (Optional)
 

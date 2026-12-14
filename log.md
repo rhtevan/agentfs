@@ -2,6 +2,15 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-14 12:15
+- crc-ols 3.10.3: install.sh sets maxTokensForResponse 16384 at OLSConfig create (skills/crc-ols/scripts/install.sh)
+- crc-ols v3.10.3: install.sh + Phase 3 heredoc set maxTokensForResponse 16384 on OLSConfig create (skills/crc-ols/SKILL.md)
+- crc-ols v3.10.3: install.sh + Phase 3 heredoc set maxTokensForResponse 16384 on OLSConfig create (skills/crc-ols/scripts/install.sh)
+
+## 2026-12-14 12:13
+- crc-ols 3.10.2: added Tuning maxTokensForResponse (16384) after diagnosing OLS empty answers on CRC
+- crc-ols v3.10.2: add Tuning maxTokensForResponse (4096 default -> empty answers on large prompts; set 16384) + Phase 3 pointer (skills/crc-ols/SKILL.md)
+
 ## 2026-12-11 17:53
 - test-post-write-scope.sh: 6 cases for cwd-independent scope detection (fails 3/6 on the pre-fix script) (skills/agentfs-setup/scripts/test-post-write-scope.sh)
 - post-write.sh: PROJECT scope found from the file's nearest .agents ancestor, not cwd (a call from .agents/memories/ failed with 'not under .agents/'); post-edit --project runs in that project; clearer error (skills/agentfs-setup/scripts/post-write.sh)

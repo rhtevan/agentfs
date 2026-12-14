@@ -3,6 +3,8 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-14 12:15 | v3.10.3 — crc-ols v3.10.3: install.sh + Phase 3 heredoc set maxTokensForResponse 16384 on OLSConfig create |
+| 2026-12-14 12:13 | v3.10.2 — Add Tuning: maxTokensForResponse — unset cap sends max_tokens 4096 to Vertex; large Opus prompts return empty answers (0 output tokens, model_finished_without_tools). Recommend 16384 (safe range 16384–20000; hard limit <64000). Phase 3 pointer added. |
 | 2026-12-01 18:55 | v3.10.1 — crc-ols: switch-provider removed duplicated legacy block that bypassed the 3.10.0 reconcile/rollout result gate (always printed 'Already active' after a switch); crc-ols: SKILL.md 3.10.1 |
 | 2026-12-01 18:44 | v3.10.0 — crc-ols: switch-provider waits for observedGeneration + app-server rollout; exit 1 when not confirmed; crc-ols: SKILL.md 3.10.0 switch-provider docs |
 | 2026-11-23 19:00 | v3.9.0 — SKILL.md 3.9.0: verified OCP 5.0/operator 2.0.1; Skupper example rhtevan g3b + --dummy-key; llama.cpp grammar root cause (regex shorthand, fixed >= b12648); 413 with contextWindowSize 16384; monitoring note; install rollout gotcha; install.sh: wait for lightspeed-app-server to exist before rollout status (OCP 5.0); add-provider.sh: --dummy-key creates no-key-required secret before patching (Skupper/self-hosted) |

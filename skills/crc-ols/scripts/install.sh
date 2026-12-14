@@ -300,6 +300,10 @@ spec:
         location: $LOCATION
       models:
       - name: $MODEL
+        parameters:
+          # Unset = service default 4096: large Opus prompts return empty
+          # answers (SKILL.md "Tuning: maxTokensForResponse").
+          maxTokensForResponse: 16384
   ols:
     defaultModel: $MODEL
     defaultProvider: google-anthropic
