@@ -7,7 +7,7 @@ description: >
 argument-hint: "install | list | add-provider | switch-provider PROVIDER MODEL | remove-provider PROVIDER | rotate-key PROVIDER"
 metadata:
   author: agentfs
-  version: "3.10.3"
+  version: "3.10.4"
   model-tier: T3
   tags: [openshift, crc, lightspeed, ols, llm, provider-management, credentials, rotation]
   related_skills: [gcp-vertex-models, goose-corp-provider, crc-ctl, skupper-model-provider]
@@ -249,6 +249,7 @@ spec:
       - name: $MODEL
         parameters:
           maxTokensForResponse: 16384
+          toolBudgetRatio: 0.3
   ols:
     defaultModel: $MODEL
     defaultProvider: google-anthropic
@@ -258,7 +259,7 @@ EOF
 
 > **Important — `maxIterations: 20`:** This is a required tuning for the Vertex AI Anthropic provider. See [Tunings](#tunings-for-vertex-ai-anthropic-provider) below.
 >
-> **Important — `maxTokensForResponse: 16384`:** Without it, the service default of 4096 makes large prompts return empty answers. See [Tuning: maxTokensForResponse](#tuning-maxtokensforresponse).
+> **Important — `maxTokensForResponse: 16384` + `toolBudgetRatio: 0.3`:** Without the cap, the service default of 4096 makes large prompts return empty answers. Without the lower ratio, the cap shrinks the prompt budget to 47616, and long chats fail with 413 "Prompt is too long". See [Tuning: maxTokensForResponse](#tuning-maxtokensforresponse).
 
 ### Phase 4 — Verify deployment
 
@@ -751,14 +752,42 @@ oc get cm olsconfig -n openshift-lightspeed -o jsonpath='{.data.olsconfig\.yaml}
 - **Hard limit:** `maxTokensForResponse + context_window × toolBudgetRatio` must stay below `context_window`. With the defaults (128000 × 0.5), the cap must be ≤ 63999, or the config fails validation.
 - **Round timeout:** `TOOL_CALL_ROUND_TIMEOUT = 300`s. At about 70–95 tokens per second, one round can produce only about 21–28k tokens. Above that, long answers end with "I could not complete this request in time" instead.
 - **Anthropic SDK guard:** non-streaming calls with `max_tokens > 21333` raise `ValueError`. OLS calls the same model without streaming for the tool-result classifier and the history summarizer. It is unconfirmed whether those calls inherit this cap.
-- **Window reservation:** every request reserves the cap from the context window (`remaining = 128000 − used − cap`).
-- **Safe range:** 16384–20000.
+- **Prompt budget (the one that bites):** the cap and the tool-result reserve are *both* subtracted from the window before the prompt is counted. `prompt_budget = context_window − maxTokensForResponse − context_window × toolBudgetRatio`. The prompt includes the question, history and tool definitions (about 18k tokens with the openshift, korrel8r and cluster-health MCP servers). With 16384 and the default ratio of 0.5, the budget is only **47616** tokens. Raising the cap therefore requires lowering `toolBudgetRatio` (see below).
+- **Safe range:** 16384–20000, together with `toolBudgetRatio: 0.3`.
+
+#### Companion setting: `toolBudgetRatio: 0.3`
+
+**Problem:** After raising the cap to 16384 with the default ratio of 0.5, a long conversation fails with a **413** before any LLM call:
+
+```
+ERROR: Prompt is too long: Tool definitions (18015 tokens) with current request (33464 tokens) exceed prompt budget (47616 tokens)
+```
+
+Splitting a large document across several messages makes this worse, because every part stays in the history.
+
+**Fix:** Lower the tool-result reserve. Tool results on CRC peaked at about 19k tokens, so a reserve of 38400 still leaves about 2× headroom.
+
+```bash
+oc patch olsconfig cluster --type=json -p '[
+ {"op":"test","path":"/spec/llm/providers/0/name","value":"google-anthropic"},
+ {"op":"replace","path":"/spec/llm/providers/0/models/0/parameters/toolBudgetRatio","value":0.3}]'
+```
+
+| Setting | Tool reserve | Prompt budget |
+|---|---|---|
+| cap 4096, ratio 0.5 (defaults) | 64000 | 59904 |
+| cap 16384, ratio 0.5 | 64000 | **47616** (413 errors) |
+| **cap 16384, ratio 0.3** | 38400 | **73216** |
+
+**Not this setting: "Unprocessable Entity" (422).** The console shows this when a single message exceeds **32000 characters** (`LLMRequest.query = Field(max_length=32_000)`, hardcoded). The request is rejected before processing, so nothing is logged. No OLSConfig setting changes this limit. Trim the message (`wc -m`).
 
 **Verified (2026-12-14, CRC, OCP 5.0.0, operator 2.0.2, `claude-opus-5-5`):**
 - **At 4096:** the same OPP validation prompt came back empty 2 out of 2 times.
 - **At 16384:** Vertex received `max_tokens: 16384` (seen in DEBUG). Round 1 ran 66 seconds, then made tool calls. The request finished with 4 rounds and **1669 output tokens** in 115 seconds.
 
-> **Note:** Since v3.10.3, `install.sh` and the Phase 3 heredoc set `maxTokensForResponse: 16384` when they create the OLSConfig. A cluster installed earlier, or one where the OLSConfig already existed (install skips the create), still needs the patch above.
+- **At 16384 with ratio 0.5:** the 4th message in a long chat failed with the 413 above. After switching to ratio 0.3, the config validated and the app-server rolled out cleanly.
+
+> **Note:** Since v3.10.3, `install.sh` and the Phase 3 heredoc set `maxTokensForResponse: 16384` when they create the OLSConfig. Since v3.10.4, they also set `toolBudgetRatio: 0.3`. A cluster installed earlier, or one where the OLSConfig already existed (install skips the create), still needs both patches above.
 
 ### Tuning: introspectionEnabled (Optional)
 
@@ -793,6 +822,8 @@ After completing any operation, verify through the OpenShift web console:
 | Setting | Default | Recommended for Vertex AI | Purpose |
 |---|---|---|---|
 | `maxIterations` | `5` | `20` | Avoid `tool_choice="none"` bug on final round |
+| `maxTokensForResponse` (model) | `4096` (service) | `16384` | Avoid empty answers on large prompts |
+| `toolBudgetRatio` (model) | `0.5` | `0.3` | Keep the prompt budget at 73216 with the 16384 cap (avoid 413 "Prompt is too long") |
 | `introspectionEnabled` | `true` (omitted) | `true` or `false` | Enable/disable cluster MCP server |
 | Secret key name | — | `gcp-service-account.json` | Must match `credentialKey` in OLSConfig |
 | ConfigMap key (CRC fix) | — | `client-ca.crt` | Must be this exact key name, not `ca-bundle.crt` |

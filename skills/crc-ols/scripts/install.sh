@@ -304,6 +304,9 @@ spec:
           # Unset = service default 4096: large Opus prompts return empty
           # answers (SKILL.md "Tuning: maxTokensForResponse").
           maxTokensForResponse: 16384
+          # Default 0.5 leaves a prompt budget of only 47616 with the cap
+          # above -> 413 "Prompt is too long". 0.3 gives 73216.
+          toolBudgetRatio: 0.3
   ols:
     defaultModel: $MODEL
     defaultProvider: google-anthropic

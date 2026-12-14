@@ -2,6 +2,12 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-14 13:54
+- crc-ols v3.10.4: toolBudgetRatio 0.3 companion to 16384 cap (prompt budget 47616 -> 73216; avoid 413); 422 = 32000-char query limit (skills/crc-ols/SKILL.md)
+
+## 2026-12-14 13:53
+- crc-ols v3.10.4: toolBudgetRatio 0.3 companion to 16384 cap (prompt budget 47616 -> 73216; avoid 413); 422 = 32000-char query limit (skills/crc-ols/scripts/install.sh)
+
 ## 2026-12-14 12:15
 - crc-ols 3.10.3: install.sh sets maxTokensForResponse 16384 at OLSConfig create (skills/crc-ols/scripts/install.sh)
 - crc-ols v3.10.3: install.sh + Phase 3 heredoc set maxTokensForResponse 16384 on OLSConfig create (skills/crc-ols/SKILL.md)

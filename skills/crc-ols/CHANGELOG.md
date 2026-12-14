@@ -3,6 +3,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-14 13:53 | v3.10.4 — crc-ols v3.10.4: toolBudgetRatio 0.3 companion to 16384 cap (prompt budget 47616 -> 73216; avoid 413); 422 = 32000-char query limit |
 | 2026-12-14 12:15 | v3.10.3 — crc-ols v3.10.3: install.sh + Phase 3 heredoc set maxTokensForResponse 16384 on OLSConfig create |
 | 2026-12-14 12:13 | v3.10.2 — Add Tuning: maxTokensForResponse — unset cap sends max_tokens 4096 to Vertex; large Opus prompts return empty answers (0 output tokens, model_finished_without_tools). Recommend 16384 (safe range 16384–20000; hard limit <64000). Phase 3 pointer added. |
 | 2026-12-01 18:55 | v3.10.1 — crc-ols: switch-provider removed duplicated legacy block that bypassed the 3.10.0 reconcile/rollout result gate (always printed 'Already active' after a switch); crc-ols: SKILL.md 3.10.1 |
