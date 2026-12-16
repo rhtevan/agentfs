@@ -1,0 +1,16 @@
+# scores.yaml — crc-gitops-pipelines-config
+skill: crc-gitops-pipelines-config
+version: 1.0.0
+model_tier: T3
+qualification_rule: build+observable
+qoo-qualified: false
+quality:
+  band: SDM_UNAVAILABLE
+observable:
+  band: SDM_UNAVAILABLE
+history:
+  - date: 2026-12-15T22:46:00-05:00
+    type: quality+observable
+    quality_band: SDM_UNAVAILABLE
+    observable_band: SDM_UNAVAILABLE
+    note: "skill-gen v1.0.0: SDM unavailable; structural evidence: script coverage 3/3, trace instrumentation true, anti-fabrication true, CNL 1.00. Re-score with 'hey score skill crc-gitops-pipelines-config'."

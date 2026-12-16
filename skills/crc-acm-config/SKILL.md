@@ -1,0 +1,177 @@
+---
+name: crc-acm-config
+description: >
+  install acm crc, configure acm crc, acm crc status, acm infra placement, revert acm placement
+argument-hint: "[--check] [--infra-placement|--revert-placement] [--wait-secs N]"
+compatibility: "CRC (OpenShift Local) 5.0 single node, maxPods ≥ 310, jq, ~8 GiB guest RAM headroom"
+metadata:
+  author: agentfs
+  version: "1.0.0"
+  model-tier: T3
+  tags: [openshift, crc, acm, mce, hypershift, search, placement]
+user-invocable: true
+disable-model-invocation: false
+---
+
+# CRC ACM Configuration
+
+Install Red Hat Advanced Cluster Management (ACM) with its multicluster engine (MCE) on a
+single-node CRC cluster, and optionally pin every ACM/MCE/addon pod to infra nodes the way the
+6-node SOP does. Use it to get a working ACM hub on CRC (console, Search, policies, HyperShift
+APIs) or as a test bed for placement settings before they go to real hardware. The skill exists
+because a plain install on CRC hits four non-obvious traps: the 250-pod kubelet limit, a
+channel name that changed with OCP 5.0, Search running on `emptyDir`, and local-cluster addon
+agents that ignore the MultiClusterHub (MCH) tolerations.
+
+## Overview
+
+| Property | Value |
+|----------|-------|
+| **Version** | 1.0.0 |
+| **Trigger** | `hey install acm crc`, `hey acm crc status`, `hey acm infra placement` |
+| **Dependencies** | `crc-post-setup-config` ≥ 1.8.0 (maxPods 350); `jq`; `oc` logged in as kubeadmin |
+| **Footprint** | ~60 pods (ACM + MCE, `availabilityConfig: Basic`), ~6–8 GiB guest RAM |
+
+## Specification
+
+| ID | Capability | Verifiable By |
+|:--:|-----------|---------------|
+| S1 | Subscription `advanced-cluster-management` (channel = package default, or `ACM_CHANNEL`), Automatic; OperatorGroup created only when the namespace has none; CSV found by OLM label | `--check` `ACM CSV … Succeeded` |
+| S2 | MultiClusterHub `multiclusterhub` (Basic, master/control-plane/infra tolerations) reaches `Running` | `--check` `MultiClusterHub Running` |
+| S3 | Search DB on a PVC of the default StorageClass (`<sc>-search`, `SEARCH_SIZE` 10Gi), Bound | `--check` `Search DB on PVC … (Bound)` |
+| S4 | Preflight refuses to install with pod headroom < `MIN_FREE_PODS` (70) or a tripped host memory guard (PSI full avg60 > 10 %, zram data > 25 GiB); nothing changes | `PSI_MAX=0 setup.sh` → `❌ host memory guard tripped`, exit 1 |
+| S5 | `--infra-placement`: node label, Subscription + MCH nodeSelector, hypershift ADC nodePlacement, ADC `crc-infra-placement` referenced by every local-cluster addon except hypershift-addon; audit shows no unexpected gaps | `--check --infra-placement` → CONVERGED |
+| S6 | `--revert-placement`: removes S5 in reverse order; removes the node label only when no live pod selects it | `--check --revert-placement` → CONVERGED; ⚠️ line names the namespaces that keep the label |
+| S7 | `--check` changes nothing and prints `DRY_RUN_RESULT=CONVERGED\|PENDING` | exit 0 + result line |
+
+## Rules
+
+Do NOT fabricate command output, status, or results. Every report MUST come from script output.
+
+Do NOT run `crcstart`, `crcstop`, `crc start/stop` or virsh. When CRC must start or stop, ask the user.
+
+Do NOT delete the MultiClusterHub or the ACM Subscription without the user's explicit approval for that action.
+
+Do NOT create a second OperatorGroup in `open-cluster-management`.
+
+Do NOT remove the infra node label by hand. Use `--revert-placement`.
+
+## Prerequisites
+
+- CRC running and `oc` logged in as kubeadmin.
+- maxPods ≥ 310: run `crc-post-setup-config` (`setup.sh --part 2`, default 350) first.
+- Default StorageClass present (`crc-csi-hostpath-provisioner` on CRC).
+
+## Workflow
+
+Script: `bash ~/.agents/skills/crc-acm-config/scripts/setup.sh [--check|--dry-run] [--infra-placement|--revert-placement] [--wait-secs N]`
+
+### Step 1 — Dry-run
+
+Pass the same placement flag you will use in Step 2.
+
+```bash
+bash ~/.agents/skills/crc-acm-config/scripts/setup.sh --check
+```
+
+- `DRY_RUN_RESULT=CONVERGED` → report "already configured" and stop.
+- `DRY_RUN_RESULT=PENDING` → copy the ⏳ lines into your reply. Go to Step 2.
+- Any other output or a non-zero exit → STOP. Report the output.
+
+### Step 2 — Apply
+
+```bash
+bash ~/.agents/skills/crc-acm-config/scripts/setup.sh [--infra-placement|--revert-placement]
+```
+
+- A fresh install takes 15–25 min. If your tool call limit is shorter, pass `--wait-secs 100` and re-run until `✅ Done.`
+- Exit 1 with `⏳ IN PROGRESS` → re-run the same command. It is idempotent.
+- Exit 1 with `❌` → match the line in Troubleshooting. If nothing matches, report the output verbatim.
+
+### Step 3 — Confirm
+
+```bash
+bash ~/.agents/skills/crc-acm-config/scripts/setup.sh --check [--infra-placement|--revert-placement]
+```
+
+Done when: `DRY_RUN_RESULT=CONVERGED`.
+
+## Output Contract
+
+Section headers `=== Preflight | Operator | MultiClusterHub | Search DB | Infra placement | Node label ===`,
+one `✅` / `⏳` / `❌` / `⚠️` / `ℹ️` line per object, then `✅ Done.` or `❌ Not complete …`.
+`--check` ends with `DRY_RUN_RESULT=CONVERGED|PENDING`. Placement audit gaps print as
+`<ns>  <Kind>/<owner>  sel=Y|n  tol-master=Y|n  tol-cp=Y|n  <phase>`.
+
+## Gotchas
+
+- **Channel:** the OCP 5.0 catalog names ACM channels after the platform (`release-5.0`); `release-2.16` does not exist there. The script uses the package default channel.
+- **Pod limit:** ACM + MCE Basic adds ~60 pods. At the default maxPods 250, MCH stays `Installing` with `0/1 nodes are available: 1 Too many pods`.
+- **MCH phase lags:** the MCH operator re-evaluates every 5 min. After a nodeSelector change MCH shows `Pending` with all 24 components healthy until the next reconcile.
+- **Search on emptyDir:** the default Search DB loses its index on every pod restart. The PVC switch wipes the current index once; collectors rebuild it in minutes.
+- **hostpath PV is `Retain`:** deleting the `<sc>-search` PVC leaves the PV and its data on the CRC disk.
+- **Local-cluster addons:** application-manager, cert-policy-controller, cluster-proxy, config-policy-controller, governance-policy-framework, work-manager get the infra nodeSelector from the ManagedCluster but only `infra`/`dedicated` tolerations; managed-serviceaccount gets neither. On hardware with tainted masters they would stay Pending or land on workers. The ADC referenced from each ManagedClusterAddOn fixes both; it survives MCH reconciles.
+- **Expected audit exceptions:** `multicluster-engine-operator` (MCH copies only tolerations into the MCE Subscription), `hcp-cli-download`, Jobs. Reported as info, never as gaps.
+- **Search placement:** the Search CR inherits nodeSelector and tolerations from MCH; no Search patch is needed.
+
+## Error Handling
+
+| Script | Idempotent | On Failure |
+|--------|:----------:|------------|
+| `scripts/setup.sh` | ✅ | Safe to re-run. The script creates each object only when absent and patches it only when different |
+| `scripts/setup.sh --check` | ✅ (read-only) | Never modifies state |
+| `scripts/placement-audit.sh` | ✅ (read-only) | Exit 1 only when `oc`/`jq` fail |
+
+| Step | On exit 1 |
+|:----:|-----------|
+| Preflight | Fix the named limit (maxPods, host memory); re-run |
+| Operator | `TooManyOperatorGroups` → ask the user which OperatorGroup to delete; CSV timeout → `oc get csv,installplan -n open-cluster-management` and report |
+| MultiClusterHub | `⏳ IN PROGRESS` → re-run; memory guard tripped → stop and report |
+| Search DB | `PVC … absent` → `oc get pvc,events -n open-cluster-management` and report |
+| Infra placement | Gap lines → report them; do not patch pods by hand |
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| `❌ pod headroom … < 70` | maxPods 250 or a full node | `crc-post-setup-config`: `setup.sh --part 2 [--max-pods N]` (one reboot) |
+| `❌ host memory guard tripped` | Host PSI full > 10 % or zram data > 25 GiB | Close host apps; wait; re-run. Do not raise the thresholds without the user's OK |
+| MCH `Installing`, events `Too many pods` | Node at maxPods | Same as the first row |
+| MCH `Pending`, all components healthy | 5-min reconcile lag after a change | Wait ≤ 5 min; re-run `--check` |
+| `⚠️ addon X already references '…'` | Another ADC on that addon | Ask the user; the script leaves it unchanged |
+| `⚠️ node label … kept` after revert | GitOps/Pipelines (or other) pods still select infra | Revert their placement first (`crc-gitops-pipelines-config --revert-placement`), then re-run |
+| Search empty right after the PVC switch | Index rebuilding | Wait a few minutes |
+
+## Teardown (reference, user-approved only)
+
+Not scripted and not tested on CRC. Ask the user before each delete. Deleting the MCH takes
+10+ minutes (finalizers remove MCE, hub components and the local-cluster).
+
+```bash
+oc delete mch multiclusterhub -n open-cluster-management --wait=false
+oc get mch -n open-cluster-management -w            # until gone
+oc delete sub advanced-cluster-management -n open-cluster-management
+oc delete csv -n open-cluster-management -l operators.coreos.com/advanced-cluster-management.open-cluster-management
+oc delete pvc crc-csi-hostpath-provisioner-search -n open-cluster-management   # PV stays (Retain)
+```
+
+## Tests
+
+| Test | Spec | Command (`setup.sh` = `bash ~/.agents/skills/crc-acm-config/scripts/setup.sh`) | Expected |
+|:----:|:----:|---------|----------|
+| T1 | S1–S3, S7 | `setup.sh --check` on an installed hub | three ✅ install lines, `DRY_RUN_RESULT=CONVERGED` |
+| T2 | S5 | `setup.sh --infra-placement --check` before / after `setup.sh --infra-placement` | PENDING with ⏳ per missing object → CONVERGED, `no unexpected gaps` |
+| T3 | S4 | `PSI_MAX=0 ZRAM_MAX_GIB=1 setup.sh` | `❌ host memory guard tripped`, exit 1, nothing changed |
+| T4 | S6 | `setup.sh --check --revert-placement` while infra is on | PENDING; ℹ️ line lists namespaces that select the label |
+| T5 | — | `setup.sh --bogus`; `setup.sh --wait-secs x` | exit 2 |
+| T6 | S6 | `setup.sh --revert-placement`, then `--check --revert-placement` | CONVERGED. Not yet run live on CRC (the user keeps infra placement on) |
+
+## Related Skills
+
+- `crc-post-setup-config` — maxPods (Part 2) before the first install.
+- `crc-gitops-pipelines-config` — GitOps and Pipelines, same `--infra-placement` model and node label.
+- `crc-status` — overall cluster health.
+
+## Changelog
+
+> See [CHANGELOG.md](./CHANGELOG.md) for version history.
