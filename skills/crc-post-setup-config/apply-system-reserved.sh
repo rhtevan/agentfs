@@ -11,15 +11,20 @@
 # that overrides /etc/node-sizing-enabled.env with larger values.
 # Because "99-z-..." sorts after "99-node-sizing-for-crc", it wins during rendering.
 #
-# The MCD applies it with an automatic node reboot (no manual restart needed).
-# The change persists across CRC restarts (crcstop/crcstart) and MCO reconciliation.
+# The MCD applies it with a node reboot. On this CRC image kubelet and crio are disabled at boot
+# (only `crc start` starts them), so after the reboot the API can stay down until the user runs
+# crcstop && crcstart (a cold start); scripts/setup.sh detects this (exit 3). The change persists across CRC restarts (crcstop/crcstart) and MCO reconciliation.
 # It does NOT persist across crc delete — re-run this skill after cluster recreation.
 #
 # Safe to run repeatedly — oc apply is idempotent.
+#
+# Usage: apply-system-reserved.sh [MEMORY]   (default 2Gi; env SYSTEM_RESERVED_MEMORY)
+# v1.9.0: memory default 1Gi → 2Gi. At ~270 pods kubelet + crio + ovs use ~1.1 GiB, which fires
+# SystemMemoryExceedsReservation (system.slice RSS > 95% of capacity − allocatable) with 1Gi.
 
 set -euo pipefail
 
-DESIRED_MEMORY="1Gi"
+DESIRED_MEMORY="${1:-${SYSTEM_RESERVED_MEMORY:-2Gi}}"
 DESIRED_CPU="500m"
 DESIRED_ES="1Gi"
 
@@ -36,9 +41,9 @@ src = mc['spec']['config']['storage']['files'][0]['contents']['source']
 print(base64.b64decode(src.split(',',1)[1]).decode())
 " 2>/dev/null || true)
 
-    if echo "$CURRENT" | grep -q "SYSTEM_RESERVED_MEMORY=${DESIRED_MEMORY}" && \
-       echo "$CURRENT" | grep -q "SYSTEM_RESERVED_CPU=${DESIRED_CPU}" && \
-       echo "$CURRENT" | grep -q "SYSTEM_RESERVED_ES=${DESIRED_ES}"; then
+    if echo "$CURRENT" | grep -qx "SYSTEM_RESERVED_MEMORY=${DESIRED_MEMORY}" && \
+       echo "$CURRENT" | grep -qx "SYSTEM_RESERVED_CPU=${DESIRED_CPU}" && \
+       echo "$CURRENT" | grep -qx "SYSTEM_RESERVED_ES=${DESIRED_ES}"; then
         echo "✅ MachineConfig already exists with desired values. Nothing to do."
         exit 0
     fi
@@ -82,6 +87,6 @@ echo "  SYSTEM_RESERVED_MEMORY: ${DESIRED_MEMORY}  (CRC default: 350Mi)"
 echo "  SYSTEM_RESERVED_CPU:    ${DESIRED_CPU}   (CRC default: 200m)"
 echo "  SYSTEM_RESERVED_ES:     ${DESIRED_ES}  (CRC default: 350Mi)"
 echo ""
-echo "The MCO renders a new config and the machine-config-daemon reboots the node by itself"
-echo "(~1 min later; verified on OCP 5.0). Do NOT run crcstop until 'oc get mcp master' shows"
-echo "UPDATED=True on the new rendered config — scripts/setup.sh waits for this."
+echo "The MCO renders a new config and the machine-config-daemon reboots the node (~1 min later)."
+echo "Do NOT run crcstop until 'oc get mcp master' shows UPDATED=True on the new rendered config."
+echo "If the API stays down >5 min after the reboot, the user runs crcstop && crcstart (scripts/setup.sh exits 3)."
