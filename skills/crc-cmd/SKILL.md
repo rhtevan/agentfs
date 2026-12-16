@@ -3,7 +3,7 @@ name: crc-cmd
 description: >
   install crcstart, install crcstop, crc wrapper
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   model-tier: T3
   tags: [openshift, crc, wrapper, shell]
 ---
@@ -70,6 +70,16 @@ Created for consistency alongside `crcstop`. It wraps `crc start` with pre-fligh
   `crcstart` now removes it when the VM is off.
 - **Measured round trip** (40 vCPU / 48 GiB, OCP 5.0): `crcstop` graceful in 150 s, `crcstart` 3 min 13 s.
 
+### Lessons from 2026-12-16 (CRC 2.65.0 / OCP 5.0)
+
+- **After a MachineConfig reboot the API stays down.** kubelet and crio are disabled at boot on
+  this image; only a cold `crc start` starts them. `crc status` shows `OpenShift: Unreachable`.
+- **`crc status` exits 0 even when OpenShift is Unreachable.** The old `crc status && exit 0`
+  check made `crcstart` quit without doing anything.
+- **`crc start` does nothing on a running VM** (`A CRC VM for OpenShift 5.0.0 is already
+  running`). The fix is a cold start: `crcstop && crcstart`. `crcstart` now prints that
+  instruction and exits 1. It never stops the VM by itself.
+
 ## Prerequisites
 
 - `~/.local/bin` must be on `PATH` (Fedora default via `~/.bashrc`)
@@ -132,6 +142,8 @@ How it works:
 - [ ] `crcstop` shuts down the VM gracefully (typically ~2.5 minutes) without force-killing
 - [ ] `crc status` works correctly after `crcstop` completes
 - [ ] `crcstart` starts CRC and shows status afterward
+- [ ] VM running + `OpenShift: Running` → `crcstart` shows status, exit 0
+- [ ] VM running + `OpenShift: Unreachable` → `crcstart` prints `Run: crcstop && crcstart`, exit 1, and does not call `crc start`
 
 ---
 
@@ -312,8 +324,17 @@ vm_state=$(virsh --connect "$LIBVIRT_URI" domstate crc 2>/dev/null || echo "not 
 if [[ "$vm_state" == "running" ]]; then
     warn "CRC VM is already running."
     info "Checking cluster status..."
-    crc status 2>/dev/null && exit 0
-    warn "VM is running but cluster may not be ready. Running 'crc start' to reconcile..."
+    # 'crc status' exits 0 even when OpenShift is Unreachable, and 'crc start' does nothing on a
+    # running VM (CRC 2.65). This image starts kubelet/crio only on a cold start, so after a
+    # MachineConfig reboot the only fix is crcstop + crcstart.
+    crc status 2>/dev/null || true
+    os_state=$(crc status 2>/dev/null | awk -F': *' '/^OpenShift:/{split($2,a," "); print a[1]}')
+    case "$os_state" in
+        Running) exit 0 ;;
+        Starting|Degraded) warn "OpenShift is '$os_state': still settling. Re-check with 'crc status' in a few minutes."; exit 0 ;;
+        *) err "OpenShift is '${os_state:-unknown}' while the VM runs (e.g. after a MachineConfig reboot)."
+           err "'crc start' cannot fix a running VM. Run: crcstop && crcstart"; exit 1 ;;
+    esac
 fi
 
 # Stopping the VM outside 'crc stop' (crcstop, virsh destroy) leaves the daemon's docker.sock

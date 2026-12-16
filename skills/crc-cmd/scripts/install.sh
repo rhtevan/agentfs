@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # install.sh — Install crcstart and crcstop wrapper commands
 # Usage: install.sh [--dry-run]
-# Version: 1.3.0
+# Version: 1.4.0
 set -euo pipefail
 
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-cmd" "1.3.0" 2>/dev/null || true
+trace_init "crc-cmd" "1.4.0" 2>/dev/null || true
 
 DRY_RUN=false
 STALE=false
