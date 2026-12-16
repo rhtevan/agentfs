@@ -266,12 +266,27 @@ Use available tools and knowledge at your discretion.
 ### 2. Pre-Flight
 
 **When:** Before any task that modifies ≥2 files, has step
-dependencies, or includes \`git push\`. Single-file read+edit
-pairs are exempt.
+dependencies, or includes \`git push\`. Also before a turn that
+takes longer than about 30 s, or that runs a high-risk command
+(irreversible, or changes a service, cluster or remote system).
+Single-file read+edit pairs are exempt.
 
 **Do:**
 
-Assess task complexity, then follow the matching mode:
+Open with a **Heads Up**, once in a turn that matches **When**,
+before the first tool call. Keep the three lines under 100 words:
+
+- 📣 **Intent:** <what, naming the command or step>
+- 🎯 **Purpose:** <why, expected result>
+- ⏱️ **Wait:** <estimated command wait>
+
+It informs and does not ask: continue right after. The approval
+rules are unchanged. Write a new Heads Up only if a new high-risk
+command joins the turn.
+
+If the task modifies ≥2 files, has step dependencies, or includes
+\`git push\`, add the plan below the Heads Up. Assess the task's
+complexity and follow the matching mode:
 
 **Standard Mode** (steps are independent, single phase):
 1. State the plan: what files change, in what order, what outcome.

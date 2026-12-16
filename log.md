@@ -2,6 +2,26 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-16 17:37
+- system-md-gen.sh re-pinned goose base template v1.61.0 -> v1.63.0 (installed) while regenerating system.md for template 7.16.x (skills/goose-agentfs-setup/artifacts/system.md.base.meta)
+
+## 2026-12-16 17:31
+- README: Rule 2 row, Heads Up emoji for Purpose and Wait (README.md)
+- Rule 2 Heads Up: 🎯 Purpose and ⏱️ Wait emoji, aligned with 📣 Intent (skills/agentfs-setup/scripts/seed-agents-md.sh)
+
+## 2026-12-16 17:27
+- Rule 2 Heads Up: Intent, Purpose, Wait labels in bold; list replaces the code fence (rendered with literal backslashes) (skills/agentfs-setup/scripts/seed-agents-md.sh)
+
+## 2026-12-16 17:26
+- README: Rule 2 row, Heads Up labels in bold (README.md)
+- Heads Up labels Intent, Purpose, Wait in bold (list instead of code fence) (skills/agentfs-setup/scripts/seed-agents-md.sh)
+
+## 2026-12-16 17:15
+- README: Rule 2 row adds Heads Up; template v7.16.0 (README.md)
+
+## 2026-12-16 17:14
+- Rule 2 Pre-Flight adds Heads Up (Intent/Purpose/Wait, under 100 words) for turns over ~30 s or with a high-risk command; replaces the per-project announce-every-command preference (skills/agentfs-setup/scripts/seed-agents-md.sh)
+
 ## 2026-12-16 16:33
 - README: 74 skills, add OPP Hub 6-node SOP bundle (README.md)
 
