@@ -1,0 +1,17 @@
+# G-05 Network attestation — OPP hub
+
+Tick each item with [x] only when it is configured and checked. Keep the item IDs as they are.
+
+- [ ] N1 bond0 ports: one LACP port-channel per node (MLAG across the switch pair), active, fast rate
+- [ ] N2 bond0 switch MTU >= 9216
+- [ ] N3 bond0 machine network untagged/native on MACHINE_CIDR
+- [ ] N4 bond1 ports cabled on ALL six nodes (masters mount RBD): LACP active/fast, MTU >= 9216, ODF VLAN (220) tagged on Nodes 1-6, migration VLAN (230) tagged on Nodes 4-6
+- [ ] N5 ICMP type 3 code 4 (fragmentation needed) not filtered
+- [ ] N6 edge/portfast on all host ports
+- [ ] N7 METALLB_GUEST_API_IP is in the machine subnet and excluded from DHCP
+- [ ] N8 bandwidth plan acknowledged: bond0 = hub etcd peers (Nodes 1-3), OVN + guest ingress (Nodes 4-6); bond1 = Ceph + RBD clients + capped live migration on VLAN 230 (hosted etcd rides bond1 via Ceph)
+
+Notes:
+
+Signed-by:
+Date:
