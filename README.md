@@ -237,7 +237,7 @@ Skills cover topics like:
 | **Evaluation** | AgentFS workspace eval (`agentfs-eval`), individual skill eval (`skill-eval`), QOO schemas (`schemas/quality.yaml`, `observable.yaml`, `operable.yaml`, adapted variants for AGENTS.md) |
 | **Data Services** | Apache Fuseki triplestore lifecycle (`agentflow-fuseki`) |
 
-The library currently contains **72 skills** across these categories.
+The library currently contains **74 skills** across these categories.
 See [`skills/index.md`](skills/index.md) for the full catalog.
 
 #### SKILL.md Frontmatter
@@ -313,6 +313,7 @@ Current bundles:
 - **BPMN Flow Semantics** — BPMN 2.0.2 token/data semantics, gateway fork/join (fan-out, blocking, combine), condition placement, task 1-in/1-out, boundary events, event-based gateway, event-as-state pattern
 - **CRC Host Memory & zram** — Host-side memory for a large CRC VM next to desktop apps on Fedora: zram fundamentals, sizing (`ram / 2` zstd), swappiness/tuned, reconfiguration gotchas, A/B test method
 - **Lean 4 Crash Course** — Lean 4 for TDD/SDD/Gherkin engineers: claims as types, proofs as terms, kernel and axioms, the three layers (spec / def / conformance claim), Lean-Driven Development, bash→Lean, verification gaps G0–G4, AI provers, and an AgentFS integration assessment with kill criteria
+- **OPP Hub 6-node SOP** — Strategy (Rev 8.2) and runnable SOP for a 6-node OpenShift Platform Plus hub on OCP 4.22 EUS (Agent-Based Installer, ODF, CNV, hosted control planes): per-step scripts with gates and dry-run, site acceptance tests, review findings
 
 See [`knowledge/index.md`](knowledge/index.md) for the full catalog.
 

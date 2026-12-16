@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-16 16:33
+- README: 74 skills, add OPP Hub 6-node SOP bundle (README.md)
+
 ## 2026-12-16 16:15
 - strategy Rev 8.2 errata: Appendix J.1 validation status (known limits) (knowledge/opp-hub-6node-sop/strategy.md)
 
