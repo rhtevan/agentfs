@@ -22,9 +22,11 @@ INFRA_KEY="node-role.kubernetes.io/infra"
 ADC_NS=multicluster-engine; ADC=crc-infra-placement; HS_ADC=hypershift-addon-deploy-config
 ACM_NAMESPACES=(open-cluster-management multicluster-engine open-cluster-management-hub open-cluster-management-agent
                 open-cluster-management-agent-addon hypershift hive local-cluster)
-# Workloads that never get the MCH nodeSelector (MCH copies only tolerations into the MCE Subscription;
-# hcp-cli-download has no placement API; Jobs finish). Reported as info, not as gaps.
-EXPECTED_GAPS='/multicluster-engine-operator|/hcp-cli-download|Job/'
+# Jobs finish and keep no placement; reported as info, not as gaps. (multicluster-engine-operator gets the MCH
+# nodeSelector via the MCE Subscription on the MCH 5-min reconcile; hcp-cli-download has no placement API, so the
+# multicluster-engine namespace gets the infra node-selector instead — R11, 2026-12-16.)
+EXPECTED_GAPS='Job/'
+MCE_NS_SEL="${INFRA_KEY}="
 TOL_JSON='[{"key":"node-role.kubernetes.io/master","operator":"Exists","effect":"NoSchedule"},{"key":"node-role.kubernetes.io/control-plane","operator":"Exists","effect":"NoSchedule"},{"key":"node-role.kubernetes.io/infra","operator":"Exists","effect":"NoSchedule"}]'
 SEL_JSON='{"node-role.kubernetes.io/infra":""}'
 SEARCH_SIZE="${SEARCH_SIZE:-10Gi}"; ACM_CHANNEL="${ACM_CHANNEL:-}"; WAIT_SECS=1500
@@ -82,6 +84,11 @@ has_infra_sel() {   # has_infra_sel <jq path to a nodeSelector map> <oc get args
 }
 label_present() { [[ -n "$(oc get nodes -l "$INFRA_KEY" -o name 2>/dev/null)" ]]; }
 local_mcas()  { oc get managedclusteraddon -n local-cluster -o name 2>/dev/null | sed 's|.*/||' | grep -vx hypershift-addon; }
+ns_sel()      { oc get ns "$1" -o json 2>/dev/null | jq -r '.metadata.annotations["openshift.io/node-selector"] // "<unset>"'; }
+hcp_pods()    {   # hcp_pods with|without — hcp-cli-download pods with/without the infra nodeSelector
+  oc get pods -n "$ADC_NS" -o json 2>/dev/null | jq -r --arg k "$INFRA_KEY" --arg w "$1" '.items[]
+    | select(.metadata.name | startswith("hcp-cli-download")) | select(((.spec.nodeSelector // {}) | has($k)) == ($w == "with")) | .metadata.name'
+}
 mca_cfg()     { oc get managedclusteraddon "$1" -n local-cluster -o json 2>/dev/null | jq -r '[.spec.configs[]? | "\(.namespace)/\(.name)"] | join(",")'; }
 gaps() {   # unexpected placement gaps in the ACM namespaces
   bash "$SCRIPT_DIR/placement-audit.sh" "${ACM_NAMESPACES[@]}" | grep -E 'sel=n|tol-master=n|tol-cp=n' | grep -Ev "$EXPECTED_GAPS"
@@ -111,12 +118,14 @@ run_check() {
       has_infra_sel .spec.nodePlacement.nodeSelector addondeploymentconfig "$HS_ADC" -n "$ADC_NS" && state ok "ADC $HS_ADC nodePlacement" || state no "ADC $HS_ADC without nodePlacement"
       oc get addondeploymentconfig "$ADC" -n "$ADC_NS" >/dev/null 2>&1 && state ok "ADC $ADC present" || state no "ADC $ADC missing"
       for m in $(local_mcas); do c=$(mca_cfg "$m"); [[ "$c" == "$ADC_NS/$ADC" ]] && state ok "addon $m → $ADC" || state no "addon $m configs '${c:-none}'"; done
+      c=$(ns_sel "$ADC_NS"); [[ "$c" == "$MCE_NS_SEL" ]] && state ok "namespace $ADC_NS node-selector $MCE_NS_SEL" || state no "namespace $ADC_NS node-selector '$c'"
       g=$(gaps); [[ -z "$g" ]] && state ok "placement audit: no unexpected gaps" || { state no "placement audit gaps:"; sed 's/^/      /' <<<"$g"; } ;;
     revert)
       has_infra_sel .spec.config.nodeSelector sub "$PKG" -n "$NS" && state no "Subscription config still has the infra nodeSelector" || state ok "Subscription config without infra nodeSelector"
       has_infra_sel .spec.nodeSelector mch "$MCH" -n "$NS" && state no "MultiClusterHub still has the infra nodeSelector" || state ok "MultiClusterHub without infra nodeSelector"
       has_infra_sel .spec.nodePlacement.nodeSelector addondeploymentconfig "$HS_ADC" -n "$ADC_NS" && state no "ADC $HS_ADC still has nodePlacement" || state ok "ADC $HS_ADC without nodePlacement"
       oc get addondeploymentconfig "$ADC" -n "$ADC_NS" >/dev/null 2>&1 && state no "ADC $ADC still present" || state ok "ADC $ADC absent"
+      [[ "$(ns_sel "$ADC_NS")" == "$MCE_NS_SEL" ]] && state no "namespace $ADC_NS still has node-selector $MCE_NS_SEL" || state ok "namespace $ADC_NS without the infra node-selector"
       u=$(infra_selector_users)
       if label_present; then echo "   ℹ️  node label $INFRA_KEY kept while pods select it: ${u:-none}"; fi ;;
     keep)
@@ -238,9 +247,26 @@ apply_infra_extras() {
       echo "   ⚠️  addon $m already references '$c'; left unchanged"
     fi
   done
+  # R11: hcp-cli-download has tolerations but no nodeSelector; the namespace selector gives it one.
+  c=$(ns_sel "$ADC_NS")
+  if [[ "$c" == "<unset>" || -z "$c" ]]; then
+    oc annotate --overwrite ns "$ADC_NS" "openshift.io/node-selector=$MCE_NS_SEL" >/dev/null \
+      && echo "   ✅ namespace $ADC_NS node-selector $MCE_NS_SEL" || fail "namespace $ADC_NS annotate failed"
+  elif [[ "$c" != "$MCE_NS_SEL" ]]; then
+    echo "   ⚠️  namespace $ADC_NS node-selector is '$c'; left unchanged"
+  fi
+  for m in $(hcp_pods without); do
+    oc delete pod "$m" -n "$ADC_NS" --wait=false >/dev/null && echo "   ✅ pod $m recycled (gets the infra selector)" || fail "pod $m delete failed"
+  done
 }
 revert_infra_extras() {
   local m
+  if [[ "$(ns_sel "$ADC_NS")" == "$MCE_NS_SEL" ]]; then
+    oc annotate ns "$ADC_NS" openshift.io/node-selector- >/dev/null && echo "   ✅ namespace $ADC_NS node-selector removed" || fail "namespace $ADC_NS annotate failed"
+    for m in $(hcp_pods with); do
+      oc delete pod "$m" -n "$ADC_NS" --wait=false >/dev/null && echo "   ✅ pod $m recycled (drops the infra selector)" || fail "pod $m delete failed"
+    done
+  fi
   for m in $(local_mcas); do
     [[ "$(mca_cfg "$m")" == "$ADC_NS/$ADC" ]] || continue
     oc patch managedclusteraddon "$m" -n local-cluster --type merge -p '{"spec":{"configs":null}}' >/dev/null \

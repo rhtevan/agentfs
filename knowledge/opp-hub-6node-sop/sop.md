@@ -76,7 +76,7 @@ status: draft
 ├── install/                  # installer working dir, auth/kubeconfig
 ├── evidence/<STEP>/          # everything each step collected
 ├── sop-state.log             # PASS / FAIL / APPROVED, one line per step
-└── cluster-marker            # CLUSTER_ID after D0-10 (used by Part R)
+└── cluster-marker            # CLUSTER_ID after D0-10
 ~/.secrets/
 ├── pull-secret.json          # 0600
 └── ilo.netrc                 # 0600 — machine <ilo-ip> login <user> password <pw>
@@ -161,7 +161,7 @@ bash ~/opp-hub/sop/g00-tools.sh
 ```
 
 ### B. Pass Criteria
-* Tools present: `oc` `butane` `nmstatectl` `jq` `curl` `dig` `podman` `ssh` `tmux` `python3` `base64`.
+* Tools present: `oc` `butane` `nmstatectl` `jq` `curl` `dig` `podman` `ssh` `tmux` `python3` `base64` `roxctl` (SAT-23 ACS backup).
 * `curl` ≥ 7.76 (`--fail-with-body`); `butane` supports `BUTANE_VARIANT_VERSION`.
 * Secret files mode `0600`.
 * `~/opp-hub/bin/openshift-install` extracted for exactly `OCP_VERSION`.
@@ -172,6 +172,7 @@ bash ~/opp-hub/sop/g00-tools.sh
 | FAIL Line | Action |
 | :--- | :--- |
 | `tool nmstatectl missing` | `sudo dnf install -y nmstate` |
+| `tool roxctl missing` | Install the ACS CLI `roxctl` matching the ACS version that PL-06 installs (Red Hat Advanced Cluster Security docs, "Installing the roxctl CLI"); needed by SAT-23 |
 | `tool butane missing` | `sudo dnf install -y butane` |
 | `mode 0600 …` | Run the printed `chmod 600` |
 | `butane does not support variant…` | Upgrade butane, or lower `BUTANE_VARIANT_VERSION` and record in [Appendix B](#appendix-b--deviations-from-the-guiding-design) (OI-09) |
@@ -326,6 +327,15 @@ grep -E '^(CPU|BLK|BYPATH|SIG|NIC)' ~/opp-hub/evidence/G-02/g02-node4.txt
 
 * Edit the params file, re-run `g02-collect.sh` until it passes.
 
+### D2. Repeated Install Only: Wipe Leftover Data Disks (⛔) ([g02-wipe-disks.sh](./scripts/g02-wipe-disks.sh))
+Only when `g02-collect.sh` reports `… not clean` on hardware that held an earlier install. Why and the manual steps: [Part R](#part-r--reset-for-repeated-test-installs-dedicated-hardware-only).
+```bash
+bash ~/opp-hub/sop/g02-wipe-disks.sh --dry-run   # read-only scan: CONVERGED (all clean) or PENDING
+bash ~/opp-hub/sop/g02-wipe-disks.sh             # ⛔ asks for the cluster name; wipes only the data disks that are not clean
+bash ~/opp-hub/sop/g02-collect.sh                # then compare again
+```
+* Pass: `PASS nodeN: data disks clean after the wipe`, `==> PASS G-02-wipe`. The root disk is never touched.
+
 ### E. Pass Criteria
 * Only `PASS` in `evidence/G-02/g02-check.txt` and `evidence/G-02/g02-jumbo.txt`
 * `PASS SAT-02 worker OSD disks: 3×OSD_PER_NODE disks, one model/size` — strategy SAT-02: **all worker OSD disks (Disks 4+) the same model and size**; the reserved Disk 3 is excluded
@@ -340,11 +350,11 @@ grep -E '^(CPU|BLK|BYPATH|SIG|NIC)' ~/opp-hub/evidence/G-02/g02-node4.txt
 | Same role, different by-path | Different slot / controller layout | Fix slots, or per-node values ([Appendix B](#appendix-b--deviations-from-the-guiding-design), B-02) |
 | `LACP partner not negotiated` | Port-channel not LACP active/fast | Network team (G-05 N1) |
 | `jumbo nodeX->nodeY` | Switch MTU < 9216 on a path | G-05 N2 |
-| `… not clean` | Leftover Ceph/LUKS/xfs | Part R reset (⛔) |
+| `… not clean` | Leftover Ceph / LUKS / LVM / xfs from an earlier install | 2.5 D2 wipe (⛔), or the manual steps in Part R |
 | `ROTA=1` / `outside …Ti (G-02 sanity window)` | SSD reported rotational / size outside the G-02 sanity window | Hardware-spec §4.3, `OSD_SIZE_MAX_TIB` |
 | `osd disks differ on this node` / `SAT-02 worker OSD disks: … combination(s)` | One of Disks 4+ differs in model/size, or nodes differ | Replace the disk, or drop it from `WORKER_OSD_PATHS` and lower `OSD_PER_NODE` (record in App B) |
 | `WORKER_OSD_PATHS contains the reserved Disk 3` | Disk 3 listed as an OSD | Remove it — worker Disk 3 is reserved (DEC-19) |
-| `reserved disk … not found` / `… not clean` | `WORKER_RESERVED_DISK_PATH` wrong, or leftovers | Fix the by-path; Part R reset for leftovers |
+| `reserved disk … not found` / `… not clean` | `WORKER_RESERVED_DISK_PATH` wrong, or leftovers | Fix the by-path; leftovers: 2.5 D2 wipe or Part R |
 | `BOND1_NIC_A missing` on a master | Master `bond1` not cabled / NIC absent | Master bond1 cabling gate (G-05 N4) — masters are RBD clients in Rev 8.2 |
 | `BOND1_NIC_A link … Mb/s < BOND1_LINK_GBPS` | Slower link than planned | Fix the cabling/optics, or lower `BOND1_LINK_GBPS` **and** re-check the VZ-01 cap |
 | `MASTER_LVMS_PATHS contains the etcd disk` | Disk 3 listed for LVMS | Remove it — Disk 3 is etcd only |
@@ -1448,7 +1458,7 @@ openshift-logging | cluster-logging.v6.4.0
 openshift-gitops-operator | openshift-gitops-operator.v1.19.0
 openshift-operators | openshift-pipelines-operator-rh.v1.21.0
 openshift-workload-availability | node-healthcheck-operator.v0.11.0 self-node-remediation.v0.11.0
-# dependency prefixes (OP_DEP_ALLOW): ocs-operator mcg-operator odf-csi-addons-operator cephcsi-operator rook-ceph-operator odf-prometheus-operator recipe odf-dependencies ocs-client-operator odf-external-snapshotter-operator
+# dependency prefixes (OP_DEP_ALLOW): ocs-operator mcg-operator odf-csi-addons-operator cephcsi-operator rook-ceph-operator odf-prometheus-operator recipe odf-dependencies ocs-client-operator odf-external-snapshotter-operator ocs-tls-profiles
 ```
 
 ### C. Pass Criteria
@@ -3064,10 +3074,10 @@ spec:
 ---
 
 ## 8.7. PL-08 — OpenShift GitOps (Default Argo CD on Nodes 1–3)
-> Strategy §8.8, DEC-22. The `GitopsService cluster` gets `runOnInfra: true` plus the three tolerations. The default instance manages **cluster configuration only** (OI-07: tenant application delivery on the masters would break the master exemption).
+> Strategy §8.8, DEC-22. The `GitopsService cluster` gets `runOnInfra: true`, the infra `nodeSelector` and the three tolerations. Rev 8.2 (R13): `runOnInfra` alone leaves the `gitops-plugin` Deployment (namespace `openshift-gitops-operator`) without the infra selector, so it could run on Nodes 4–6; `spec.nodeSelector` reaches it (tested on CRC, GitOps 1.23). The default instance manages **cluster configuration only** (OI-07: tenant application delivery on the masters would break the master exemption).
 > Rev 8.2 (R12): the script also enables the `gitops-plugin` console plugin. OLM never enables console plugins on a CLI install (only the OperatorHub UI asks), so without this step the console has no GitOps menu. The script appends the plugin to `consoles.operator.openshift.io/cluster` `spec.plugins` with a JSON patch; a merge patch would replace the list.
 
-**Step:** PL-08 · **Type:** 🔧 cluster (Argo CD pods restart) · **Needs:** OP-04 · **Time:** 2–10 min · **Undo:** `oc patch gitopsservice cluster --type json -p '[{"op":"remove","path":"/spec/runOnInfra"},{"op":"remove","path":"/spec/tolerations"}]'`
+**Step:** PL-08 · **Type:** 🔧 cluster (Argo CD pods restart) · **Needs:** OP-04 · **Time:** 2–10 min · **Undo:** `oc patch gitopsservice cluster --type json -p '[{"op":"remove","path":"/spec/runOnInfra"},{"op":"remove","path":"/spec/nodeSelector"},{"op":"remove","path":"/spec/tolerations"}]'`
 
 ### A. Run ([pl-08-gitops.sh](./scripts/pl-08-gitops.sh))
 ```bash
@@ -3079,6 +3089,7 @@ bash ~/opp-hub/sop/pl-08-gitops.sh
 {
   "spec": {
     "runOnInfra": true,
+    "nodeSelector": { "node-role.kubernetes.io/infra": "" },
     "tolerations": [
       { "key": "node-role.kubernetes.io/master", "operator": "Exists", "effect": "NoSchedule" },
       { "key": "node-role.kubernetes.io/control-plane", "operator": "Exists", "effect": "NoSchedule" },
@@ -3089,8 +3100,9 @@ bash ~/opp-hub/sop/pl-08-gitops.sh
 ```
 
 ### C. Pass Criteria
-* `PASS GitopsService cluster: runOnInfra + master tolerations`
+* `PASS GitopsService cluster: runOnInfra + infra nodeSelector + master tolerations`
 * `PASS all openshift-gitops pods on Nodes 1-3`
+* `PASS R13: gitops-plugin Deployment has the infra nodeSelector`
 * `PASS console plugin gitops-plugin enabled (console pods restart)` or `PASS console plugin gitops-plugin already enabled`
 * `==> PASS PL-08`
 
@@ -3098,6 +3110,7 @@ bash ~/opp-hub/sop/pl-08-gitops.sh
 
 | FAIL Line | Action |
 | :--- | :--- |
+| `R13: gitops-plugin Deployment without the infra nodeSelector` | `oc get gitopsservice cluster -o jsonpath='{.spec.nodeSelector}'` must show the infra key; the operator re-renders the Deployment within a minute. Still missing → record in App B (operator version) |
 | `GitopsService cluster … not found` | The operator has not created it yet: `oc get csv -n openshift-gitops-operator`; re-run |
 | `openshift-gitops pods off the masters: …` | `runOnInfra` uses the `infra` role label: check D1-01; wait for the rollout and re-run |
 | `ConsolePlugin gitops-plugin not found …` / `enable console plugin gitops-plugin …` | `oc get consoleplugin`; the CSV annotation `console.openshift.io/plugins` names the plugin. If the name differs in this version, record it in App B and enable it from Installed Operators → Details → Console plugin |
@@ -3557,19 +3570,22 @@ spec:
 
 ## 9.4. VZ-04 — RHACM MultiClusterHub, MCE & HyperShift Add-on on Nodes 1–3
 > Strategy §8.4. Changes: `control-plane` toleration (H1). Namespace fencing during the install (B2) is **NEW**: it replaces the D1-02 re-run that §4.0 D planned. Checks are **NEW**, including the SAT-08 hub half (add-on agent + HyperShift operator on Nodes 1–3).
-> Rev 8.2 (R11): the local-cluster add-on agents get the infra `nodeSelector` from the ManagedCluster but only the `infra` toleration (`managed-serviceaccount` gets neither), so on tainted masters they stay Pending. Step 1b applies AddOnDeploymentConfig `hub-addon-infra-placement` and points each local-cluster ManagedClusterAddOn at it (`spec.configs`), except `hypershift-addon`, which has its own ADC (step 4). Seen and fixed on CRC 5.0.0 (ACM 5.0.1). The setting survives the MCH reconcile.
+> Rev 8.2 (R11): the local-cluster add-on agents get the infra `nodeSelector` from the ManagedCluster but only the `infra` toleration (`managed-serviceaccount` gets neither), so on tainted masters they stay Pending. Step 1b applies AddOnDeploymentConfig `hub-addon-infra-placement` and points each local-cluster ManagedClusterAddOn at it (`spec.configs`), except `hypershift-addon`, which has its own ADC (step 4). Seen and fixed on CRC 5.0.0 (ACM 5.0.1). The setting survives the MCH reconcile. The `multicluster-engine-operator` needs no step: the MCH copies its `nodeSelector` and tolerations into the MCE Subscription on its 5-min reconcile. `hcp-cli-download` has tolerations but no `nodeSelector`, so VZ-04 gives namespace `multicluster-engine` the selector `node-role.kubernetes.io/infra=` (it replaces the empty value D1-02 set; any other value is kept) and recycles a `hcp-cli-download` pod that lacks it (step 3b). Tested on CRC 5.0.0, 2026-12-16.
 > Rev 8.2 (DEC-17, E1): the RHACM **search database** (`search-postgres`, `emptyDir` by default) gets an RBD PVC through the Search CR `search-v2-operator` (`spec.dbStorage`, `SEARCH_DB_SIZE` default 10 Gi), so it survives a move between masters. The field names are read back (OI-14). Only search is on RBD; ACM Observability is optional and not scripted.
 
 **Step:** VZ-04 · **Type:** 🔧 cluster · **Needs:** VZ-03 · **Time:** 15–30 min · **Undo:** delete every HostedCluster first, then `oc delete multiclusterhub multiclusterhub -n open-cluster-management` (10+ min)
 
 ```text
 1. MultiClusterHub → Running. Every 30 s: annotate new ACM/MCE namespaces with openshift.io/node-selector=""
-   (never overwrite) and delete Pending pods that got node-role.kubernetes.io/worker= (B2)
+   (never overwrite; multicluster-engine: unset or "" → node-role.kubernetes.io/infra=, R11) and delete Pending
+   pods that got node-role.kubernetes.io/worker= (B2)
 2. MCE Available; hypershift + hypershift-local-hosting enabled; ManagedCluster local-cluster Available
 2b. R11: apply AddOnDeploymentConfig hub-addon-infra-placement (multicluster-engine); set spec.configs on every
    local-cluster ManagedClusterAddOn except hypershift-addon whose spec.configs is empty (others → addons-skipped.txt)
 3. B2 check: all ACM/MCE namespaces annotated, no Pending pod in them (each poll also repeats 2b for late add-ons);
-   every local-cluster add-on except hypershift-addon references hub-addon-infra-placement
+   every local-cluster add-on except hypershift-addon references hub-addon-infra-placement;
+   namespace multicluster-engine carries node-role.kubernetes.io/infra=
+3b. R11: delete each hcp-cli-download pod without the infra nodeSelector (once) → Running with the infra selector
 4. §8.4A patch AddOnDeploymentConfig hypershift-addon-deploy-config → add-on Available → HyperShift operator available
 5. Search CR search-v2-operator: merge-patch spec.dbStorage (RBD, SEARCH_DB_SIZE) + infra placement → read back
    → search PVC Bound on ocs-storagecluster-ceph-rbd → search-postgres Running on a master
@@ -3681,7 +3697,9 @@ spec:
 * `PASS AddOnDeploymentConfig hub-addon-infra-placement applied`
 * `PASS B2: 8 ACM/MCE namespaces carry openshift.io/node-selector (newly annotated: 6, pods recycled: N)` (N ≥ 0, listed in `recycled.txt`)
 * `PASS no Pending pods in the ACM/MCE namespaces`
+* `PASS R11: namespace multicluster-engine has openshift.io/node-selector=node-role.kubernetes.io/infra=`
 * `PASS R11: all local-cluster add-ons except hypershift-addon reference hub-addon-infra-placement (patched now: N)`
+* `PASS R11: hcp-cli-download Running with the infra nodeSelector`
 * `PASS add-on placement: infra nodeSelector + 3 tolerations`
 * `PASS Search search-v2-operator patched (dbStorage ocs-storagecluster-ceph-rbd 10Gi)`
 * `PASS Search spec.dbStorage reads back 'ocs-storagecluster-ceph-rbd 10Gi'`
@@ -3708,7 +3726,9 @@ spec:
 | `search-postgres not Running on a master (node: '…')` | On a worker: the Search CR placement did not apply. `ContainerCreating` on a master: the RBD node plugin there (OD-04, SAT-12) or the shim (SN-02) |
 | `SAT-08: hypershift-addon-agent-…@node-5` | The agent did not pick up the placement: `oc delete pod -n open-cluster-management-agent-addon <pod>`, re-run |
 | PL-05 (in VZ-06) shows `open-cluster-management-agent…@node-4` | Klusterlet agents ignore the MCH placement. Annotate ManagedCluster `local-cluster` with `open-cluster-management/nodeSelector` and `open-cluster-management/tolerations` (**unverified** for ACM 2.16; check the docs first). On CRC 5.0.0 (ACM 5.0.1) the MCH set this placement on `local-cluster` itself and the klusterlet agents followed it; only the add-on agents needed step 2b (R11) |
-| PL-05 (in VZ-06) shows `multicluster-engine-operator-…@node-4` or `hcp-cli-download-…@node-4` | R11 open item: the MCH copies only the tolerations into the MCE Subscription it creates, and `hcp-cli-download` has no selector. Record it in App B; the fix is not decided yet (review-findings R11) |
+| `R11: namespace multicluster-engine has openshift.io/node-selector='<value>'` | A site value was there before VZ-04; it is never overwritten. Check it with the site owner, then `oc annotate --overwrite ns multicluster-engine openshift.io/node-selector=node-role.kubernetes.io/infra=` and re-run. Record it in App B |
+| `R11: hcp-cli-download not Running with the infra selector` | Check the namespace annotation first (row above). Then `oc get pods -n multicluster-engine -o wide \| grep hcp-cli-download` and `oc describe pod` for scheduling events |
+| PL-05 (in VZ-06) shows `multicluster-engine-operator-…@node-4` | The MCH copies its `nodeSelector` into the MCE Subscription on the next reconcile (up to 5 min). Re-run PL-05 after 5 min; still there → `oc get sub multicluster-engine -n multicluster-engine -o jsonpath='{.spec.config}'` and record it in App B |
 
 ---
 
@@ -3921,21 +3941,161 @@ bash ~/opp-hub/sop/vz-06-audit.sh
 ---
 
 # Part 10 — Site Acceptance Testing (SAT)
-**Status:** Pending (no scripts yet for SAT-13 final record, SAT-14, SAT-18, SAT-23, SAT-24, SAT-25, SAT-26)
+**Status:** Scripted, not yet run on the target: SAT-13, SAT-24, SAT-18, SAT-23, SAT-14 (dry-run, guard and parse tests with canned output, 2026-12-16). SAT-20, SAT-21, SAT-25 and SAT-26 are ✋ runbooks with evidence (Part 11); no harness yet.
 
 * Order (strategy §12, Rev 8.2, Model 1): SAT-02, 03, 04, 05, 06, 07, 08, 10, 11, 12, 13, 16, 17, 24, 18, 23, 14, 20, 21, 25, 26. SAT-HOLD (SOP addition) starts at VZ-06 T0 and covers the SAT-18 24 h window and the SAT-24 load window.
 * SAT-01, SAT-09, SAT-15, SAT-19 and SAT-22 are not used. Their former checks moved: SAT-01 → G-01 written confirmations (OI-02, OI-07, OI-10); SAT-09 → SAT-08 persistence (OP-04); SAT-15 / SAT-22b → SAT-08 (PL-05, VZ-04, VZ-06); SAT-22a → SAT-04 (D1-01); SAT-19 → strategy §10.1 rule check (PL-03).
 * Already executed by earlier steps (Part 10 collects their evidence): SAT-02 (G-02), SAT-03 (G-02, SN-05), SAT-04 / SAT-05 (D1-01), SAT-06 / SAT-07 (OP-01, OP-03), SAT-08 (PL-05, VZ-06), SAT-10 (SN-05; the `bond1.230` mesh on the workers is checked by hand until SAT-25 has a harness), SAT-11 (OD-01 incl. worker Disk 3 unclaimed, OD-05, VZ-01), SAT-12 (OD-04: RBD node plugin 6/6, CephFS 3/3, master + worker smoke test), SAT-16 / SAT-17 (VZ-06).
-* To write:
-  * SAT-13: `ceph status` record — `HEALTH_OK`, 3 × `OSD_PER_NODE` OSDs up and in.
-  * SAT-24: hosted etcd p99 WAL fsync < 10 ms on all 3 members under load (strategy §9.2, Appendix I, App A PromQL). FAIL → Appendix I fallback decision (not scripted).
-  * SAT-18: master requests ≤ 60 % and p95 24 h usage ≤ 60 % (CPU, memory) with **all** platform services running (incl. ACS, LokiStack, GitOps, Pipelines controllers) — App A PromQL, after SAT-HOLD.
-  * SAT-23: every strategy §11.3 backup item saved off the cluster (hub etcd, hosted etcd, `guest1-etcd-encryption-key`, ODF OSD keys, Quay DB + `quay-config-bundle`, ACS Central backup, RHACM backup); clock skew < 0.05 s. The hub etcd snapshot also holds the `aesgcm` keys (D1-04): protect it as a secret.
-  * SAT-14: `etcd-perf` against a **test directory** on master Disk 3. Never mount the live `/var/lib/etcd` with `:Z` (it relabels etcd's data).
+* ✋ No script (runbook + evidence):
   * SAT-20 / SAT-21: run the Part 11 runbooks with evidence (NHC paused for the window).
-  * SAT-25 (strategy §11.5, **NEW**): steady RBD write load on Nodes 4–6, then live-migrate VMs off one worker at the configured parallelism. Pass: migrations use `migration-network`; per-node outbound migration traffic within the VZ-01 cap; no OSD marked down; hosted etcd fsync p99 < 10 ms; Ceph client p99 latency within the limit the owner sets before the test. ✋ Harness out of this batch.
-  * SAT-26 (strategy §11.4, **NEW**): power off (no drain) the master that runs Quay PostgreSQL and the ACS Central DB. Pass: after `NHC_UNHEALTHY_SEC` (300 s) SNR fences it and the out-of-service taint is applied; the database pods start on another master with the same RBD volumes; Quay serves pulls and ACS Central answers; record power-off → Quay ready. Repeat once with NHC paused using the manual out-of-service runbook (Part 11). ✋ Harness out of this batch; needs PL-10.
+  * SAT-25 (strategy §11.5, **NEW**): steady RBD write load on Nodes 4–6, then live-migrate VMs off one worker at the configured parallelism. Pass: migrations use `migration-network`; per-node outbound migration traffic within the VZ-01 cap; no OSD marked down; hosted etcd fsync p99 < 10 ms; Ceph client p99 latency within the limit the owner sets before the test.
+  * SAT-26 (strategy §11.4, **NEW**): power off (no drain) the master that runs Quay PostgreSQL and the ACS Central DB. Pass: after `NHC_UNHEALTHY_SEC` (300 s) SNR fences it and the out-of-service taint is applied; the database pods start on another master with the same RBD volumes; Quay serves pulls and ACS Central answers; record power-off → Quay ready. Repeat once with NHC paused using the manual out-of-service runbook (Part 11). Needs PL-10.
 * Fixes carried from the review: D1–D9, S2–S6 (S1 retired with the Model 2 mon-timeout).
+
+## 10.1. SAT-13 — Ceph Health Record
+> Strategy §12 SAT-13. Runs the ceph CLI inside the `rook-ceph-operator` pod (ODF KCS method, config and admin keyring under `/var/lib/rook/openshift-storage/`). No toolbox is deployed.
+
+**Step:** SAT-13 · **Type:** 🔍 read-only · **Needs:** VZ-06 · **Time:** 1 min · **Undo:** —
+
+### A. Run ([sat-13-ceph.sh](./scripts/sat-13-ceph.sh))
+```bash
+bash ~/opp-hub/sop/sat-13-ceph.sh
+```
+
+### B. Reference Output
+* No manifest. Evidence (the SAT record): `~/opp-hub/evidence/SAT-13/ceph-status.txt`, `ceph-status.json`, `osd-tree.txt`, `osd-tree.json`
+
+### C. Pass Criteria
+* `PASS Ceph HEALTH_OK`
+* `PASS OSDs: 9 total, 9 up, 9 in (3 × OSD_PER_NODE = 9)`
+* `PASS node-4: 3 OSDs` (same for node-5, node-6)
+* `==> PASS SAT-13`
+
+### D. Failure Modes
+
+| FAIL Line | Action |
+| :--- | :--- |
+| `Ceph HEALTH_WARN: …` | The checks are listed in the line and in `ceph-status.txt`. Fix (OD-03 failure rows), then re-run |
+| `OSDs: 9 total, 8 up, 8 in …` / `node-5: 2 OSDs …` | `osd-tree.txt` names the down OSD. Check its LSO PV and the node (OD-01, OD-02) |
+| `ceph status failed in deploy/rook-ceph-operator …` | The CLI paths differ in this ODF release. Run `ceph status` by hand per the ODF KCS, save it as the record, fix the script |
+
+## 10.2. SAT-24 — Hosted etcd WAL fsync Under Load
+> Strategy §12 SAT-24, §9.2, Appendix I. The p99 is taken over **every** fsync in the window (histogram `increase` over T0 → now, at most 24 h, at least 1 h), per member. The script cannot see whether load ran: the window must include the hosted cluster's test load, and the owner states it in the SAT record. The load profile is open (strategy OI-17: proposal about 1 h of hosted-cluster API churn, for example kube-burner `cluster-density-v2`, plus a steady RBD write load on Nodes 4–6); until it is decided, a SAT-24 PASS has no agreed load behind it.
+
+**Step:** SAT-24 · **Type:** 🔍 read-only · **Needs:** VZ-06, ≥ 1 h of SAT-HOLD with load · **Time:** 1 min · **Undo:** —
+
+### A. Run ([sat-24-hosted-etcd.sh](./scripts/sat-24-hosted-etcd.sh))
+```bash
+bash ~/opp-hub/sop/sat-24-hosted-etcd.sh
+```
+
+### B. Reference Output
+* No manifest. Evidence: `~/opp-hub/evidence/SAT-24/query.promql`, `p99-per-member.json`, `p99.txt`
+
+### C. Pass Criteria
+* `INFO load window: last 24h (SAT-HOLD T0 <UTC>) …`
+* `PASS hosted etcd: 3 members Running in clusters-guest1`
+* `PASS etcd-0: p99 WAL fsync 4.00 ms over 24h` (same for etcd-1, etcd-2)
+* `==> PASS SAT-24`
+
+### D. Failure Modes
+
+| FAIL Line | Action |
+| :--- | :--- |
+| `etcd-2: p99 WAL fsync 12.00 ms over 24h (want < 10 ms; Appendix I decision)` | Stop. Keep the evidence. The owner decides the strategy Appendix I fallback (LVMS device class on the reserved worker Disk 3, DEC-19). Not scripted |
+| `hub Prometheus returned 0 hosted etcd series …` | `clusters-guest1` is not scraped by platform monitoring (OI-04, see the VZ-06 note). Record it; SAT-24 cannot pass until the series exist |
+| `hosted etcd: 2 Running members …` | VZ-06 SAT-16 rows |
+| `STOP: SAT-HOLD started less than 1 h ago …` | Wait, with the load running |
+
+## 10.3. SAT-18 — Master Headroom
+> Strategy §12 SAT-18, Appendix A (query 4 in the R15 form). Requests ≤ 60 % and p95 24 h usage ≤ 60 % (CPU and memory) on each master, **with** all platform services running. The script first checks the platform namespaces, then runs the four Appendix A gates and saves the per-master values.
+
+**Step:** SAT-18 · **Type:** 🔍 read-only · **Needs:** VZ-06, ≥ 24 h since SAT-HOLD T0 · **Time:** 1 min · **Undo:** —
+
+### A. Run ([sat-18-headroom.sh](./scripts/sat-18-headroom.sh))
+```bash
+bash ~/opp-hub/sop/sat-18-headroom.sh
+```
+
+### B. Reference Output
+* No manifest. Evidence: `~/opp-hub/evidence/SAT-18/queries.promql` (the four gates as run), `q1-per-master.json` … `q4-per-master.json`
+
+### C. Pass Criteria
+* `INFO SAT-HOLD T0 <UTC> (N h ago)`
+* `PASS stackrox: N pods Running/Completed` (also `openshift-logging`, `quay-enterprise`, `open-cluster-management`, `multicluster-engine`, `openshift-gitops`, `openshift-pipelines`)
+* `PASS CPU requests ≤ 60 % on all 3 masters (node-1=43.1% node-2=52% node-3=59.99%)`
+* `PASS memory requests …`, `PASS p95 24 h CPU usage …`, `PASS p95 24 h memory usage …`
+* `==> PASS SAT-18`
+
+### D. Failure Modes
+
+| FAIL Line | Action |
+| :--- | :--- |
+| `STOP: SAT-HOLD has run N h since T0 … (ready at <UTC>)` | Wait until the time shown |
+| `stackrox: not Running: …` / `… no pods (platform service missing)` | SAT-18 only counts with every service up. Fix that service (its Part 8 step), then re-run |
+| `p95 24 h memory usage: not ≤ 60 % on all 3 masters (node-2=61%)` | The masters exceed the strategy limit. Owner decision (move a service off the masters, or a written deviation). Do not change the query |
+| `… (no series)` | Prometheus has no data for that metric: check the `kube-state-metrics` and `node-exporter` targets |
+
+## 10.4. SAT-23 — Backup Set Off the Cluster + Clock Skew
+> Strategy §12 SAT-23, §11.3. Saves the items `oc` can reach to `~/opp-hub/backup/<UTC>/` on the bastion (mode 700): hub etcd snapshot + static resources (`cluster-backup.sh` on node-1), hosted etcd snapshot (`etcd-0`, copied out with `cat`), `guest1-etcd-encryption-key`, every ODF OSD encryption-key Secret, Quay `pg_dump` + `quay-config-bundle`. Checks the two items that need an outside target: the ACS Central backup (`roxctl`, if on `PATH`) and an Enabled RHACM `BackupSchedule` (OADP, external S3). Clock skew < 0.05 s on all 6 nodes. ⚠ The folder holds Secrets, and the hub etcd snapshot holds the `aesgcm` keys (D1-04): treat it as a secret and copy it to the site backup store. NooBaa on this hub is not a valid target.
+
+**Step:** SAT-23 · **Type:** 🔧 writes on the bastion (temporary files on node-1 and in `etcd-0` are removed after the copy) · **Needs:** VZ-06 · **Time:** 10 min · **Undo:** — (delete old backup folders by your retention rule)
+
+### A. Run ([sat-23-backups.sh](./scripts/sat-23-backups.sh))
+```bash
+bash ~/opp-hub/sop/sat-23-backups.sh --dry-run   # DRY_RUN_RESULT=PENDING
+bash ~/opp-hub/sop/sat-23-backups.sh
+```
+
+### B. Reference Output
+* No manifest. Backup: `~/opp-hub/backup/<UTC>/` (`hub-etcd.tar.gz`, `hosted-etcd-guest1.db`, `guest1-etcd-encryption-key.yaml`, `odf-osd-encryption-keys.json`, `quay-db.sql.gz`, `quay-config-bundle.yaml`, ACS `*.zip`). Evidence (no secrets): `~/opp-hub/evidence/SAT-23/manifest.txt` (sha256), `chrony-<node>.txt`, command logs
+
+### C. Pass Criteria
+* `PASS hub etcd snapshot + static resources from node-1`
+* `PASS hosted etcd snapshot from clusters-guest1/etcd-0 (…)`
+* `PASS hosted secret encryption key guest1-etcd-encryption-key`
+* `PASS ODF OSD encryption keys: 9 Secrets`
+* `PASS Quay PostgreSQL pg_dump (…)`, `PASS quay-config-bundle Secret`
+* `PASS ACS Central backup (….zip)`, `PASS RHACM BackupSchedule Enabled`
+* `PASS node-1: clock offset 0.000012 s` (all 6 nodes)
+* `==> PASS SAT-23`
+
+### D. Failure Modes
+
+| FAIL Line | Action |
+| :--- | :--- |
+| `hub etcd backup from node-1 (…; node copy kept in /home/core/backup/sat23-…)` | Read `cluster-backup.txt`. Remove the node copy by hand after the fix (it holds the keys) |
+| `hosted etcd snapshot from clusters-guest1/etcd-0 …` | Certificate paths differ in this release: `oc exec -n clusters-guest1 etcd-0 -c etcd -- ls /etc/etcd/tls`, fix the `etcdctl` flags in the script |
+| `Quay pg_dump incomplete …` | Read `quay-pgdump.err`: database Deployment name (`quay-enterprise-quay-database`) or the `POSTGRESQL_DATABASE` variable |
+| `roxctl not on PATH …` | G-00 checks it: install `roxctl` on the bastion and re-run, or take the backup by hand into the folder |
+| `RHACM BackupSchedule absent …` | Needs an external S3 target that this SOP does not create (strategy OI-16). The owner provides it; enable `cluster-backup` in the MultiClusterHub and create the `BackupSchedule`. SAT-23 stays FAIL until then |
+| `node-6: clock offset 0.0712 s (want < 0.05 s)` | `chrony-node-6.txt`; NTP sources (G-04) and the node's chrony config |
+
+## 10.5. SAT-14 — Hub etcd Disk Latency Stress
+> Strategy §12 SAT-14. `etcd-perf` (fio) runs on each master, one at a time, against a **test directory** on the Disk 3 filesystem (`/var/lib/etcd/sat14-etcd-perf`), removed afterwards. ⚠ Never mount the live `/var/lib/etcd` with `:Z` (it relabels etcd's data): the script mounts only the test directory and disables SELinux labelling for the test container (`--security-opt label=disable`). The test adds a short fsync load on a live etcd disk. Image: `ETCD_PERF_IMAGE` (pin it by digest).
+
+**Step:** SAT-14 · **Type:** 🔧 creates and removes the test directory · **Needs:** VZ-06 · **Time:** 3 min per master · **Undo:** —
+
+### A. Run ([sat-14-etcd-perf.sh](./scripts/sat-14-etcd-perf.sh))
+```bash
+bash ~/opp-hub/sop/sat-14-etcd-perf.sh --dry-run   # DRY_RUN_RESULT=PENDING
+bash ~/opp-hub/sop/sat-14-etcd-perf.sh
+```
+
+### B. Reference Output
+* No manifest. Evidence: `~/opp-hub/evidence/SAT-14/<node>.txt` (full `etcd-perf` output)
+
+### C. Pass Criteria
+* `PASS node-1: p99 fdatasync 2.31 ms` (same for node-2, node-3)
+* `==> PASS SAT-14`
+
+### D. Failure Modes
+
+| FAIL Line | Action |
+| :--- | :--- |
+| `node-2: p99 fdatasync 14.20 ms (want < 10 ms)` | Disk 3 misses the etcd target. Check the drive and its controller mode (H6); owner decision before go-live |
+| `node-1: no etcd-perf result (rc=3; …)` | `/var/lib/etcd` is not a mount: Disk 3 partition missing (D0-04) |
+| `node-1: no etcd-perf result (rc=125; …)` | Image pull: mirror `ETCD_PERF_IMAGE` for a disconnected site; the pull uses the node's `/var/lib/kubelet/config.json` |
 
 ---
 
@@ -3953,10 +4113,53 @@ bash ~/opp-hub/sop/vz-06-audit.sh
 ---
 
 # Part R — Reset for Repeated Test Installs (Dedicated Hardware Only)
-**Status:** Pending
+**Status:** Scripted as the G-02 wipe (2.5 D2, `g02-wipe-disks.sh`; fake-`ssh` tested 2026-12-16, never run on hardware). Manual steps below. A full reset script (wipe every disk, power off, archive) was dropped: the installer already rewrites the root disk, and D0-04 wipes master Disk 3 (R16).
 
-* ⛔ per run. Checks `cluster-marker`, wipes master Disk 3 (hub etcd), master `MASTER_LVMS_PATHS` (LVM / xfs), worker `WORKER_OSD_PATHS` (BlueStore, LUKS) and the root LD signature.
-* Archives `sop-state.log`, `install/`, `evidence/` for the next run.
+## R.1. What Survives a Reinstall
+
+| Disk | At the reinstall | If leftovers stay |
+| :--- | :--- | :--- |
+| Root disk, all 6 nodes | The Agent-based Installer writes RHCOS fresh and repartitions it (D0-07) | — |
+| Other **bootable** disks | The installer zeroes their first 512 bytes so the host boots the install disk (ref 3) | — |
+| Master Disk 3 (`ETCD_DEVICE_PATH`) | Wiped by the D0-04 MachineConfig (`wipe_table: true`) | G-02 still requires it clean |
+| Worker OSD disks (`WORKER_OSD_PATHS`) + reserved Disk 3 | **Untouched** (not bootable). LSO does not wipe disks | OD-01 (`not Available`); Rook refuses a device "belonging to a different ceph cluster" (refs 1, 4, 5) |
+| Master LVMS disks (`MASTER_LVMS_PATHS`) | **Untouched** | OD-05: LVMS uses only clean disks |
+
+G-02 (`g02-check.sh`) reports leftovers as `… not clean` before Day-0.
+
+## R.2. Wipe With the Script (Normal Path)
+1. Archive the previous run by hand, before Part 2: `mkdir -p ~/opp-hub/archive/<date> && mv ~/opp-hub/{sop-state.log,install,evidence,cluster-marker} ~/opp-hub/archive/<date>/` (mode 700: it holds the kubeconfig). Then run Part 2 again from G-00.
+2. Boot the nodes into the G-02 live ISO (2.5 C). Over a running cluster: `g02-boot.sh --force` (⛔ that cluster is gone).
+3. `bash ~/opp-hub/sop/g02-collect.sh` → `… not clean` lines name the disks.
+4. G-02 D2: `g02-wipe-disks.sh --dry-run`, then `g02-wipe-disks.sh` (⛔). Per disk it runs the Rook "Zapping Devices" steps (ref 2) and re-checks.
+5. `g02-collect.sh` again until `==> PASS G-02`.
+
+## R.3. Manual Wipe (If the Script Cannot Be Used)
+On each node in the live ISO (`ssh core@<NODEn_IP>`, then `sudo -i`), for each data disk in R.1 — **never the root disk**:
+```bash
+DISK=$(readlink -f /dev/disk/by-path/<data-disk-by-path>)
+readlink -f /dev/disk/by-path/<NODEn_ROOT_DEVICE_PATH>      # must NOT equal $DISK — stop if it does
+lsblk -f "$DISK"; wipefs -n "$DISK"                         # what is on it now
+for vg in $(pvs --noheadings -o vg_name "$DISK"* 2>/dev/null | sort -u); do vgchange -an "$vg"; done   # old LVM (LVMS disks)
+wipefs -af "$DISK"
+sgdisk --zap-all "$DISK"
+for g in 0 1 10 100 1000; do dd if=/dev/zero of="$DISK" bs=1K count=200 oflag=direct,dsync seek=$((g * 1024**2)); done   # skip offsets beyond the disk size
+blkdiscard "$DISK"                                          # NVMe / SSD
+partprobe "$DISK"
+lsblk -f "$DISK"; wipefs -n "$DISK"                         # expect: no FSTYPE, no wipefs output
+```
+* On an installed node (not the live ISO), old Ceph device-mapper entries can hold the disk: `ls /dev/mapper/ceph-* | xargs -I% -- dmsetup remove %` (ref 2), or reboot.
+* Then `g02-collect.sh` must show the disk as `clean`.
+
+## R.4. ODF-Only or LVMS-Only Teardown (Keep the Cluster)
+Used by the OD-03 / OD-05 undo notes and failure rows. ODF: follow the Red Hat "Uninstalling OpenShift Data Foundation" procedure for the installed version, then wipe each OSD disk with R.3 from `oc debug node/<worker>` → `chroot /host` (include the device-mapper step). LVMS: delete the LVMCluster (OD-05 undo), then R.3 on the master LVMS disks. ⛔ Both destroy the data on those disks.
+
+## R.5. References (Public)
+1. Rook, Prerequisites — OSD devices must be "Raw devices (no partitions or formatted filesystems)": <https://rook.io/docs/rook/latest/Getting-Started/Prerequisites/prerequisites/>
+2. Rook, Cleanup — "Zapping Devices" (the R.3 commands): <https://rook.io/docs/rook/latest/Storage-Configuration/ceph-teardown/> (source: <https://github.com/rook/rook/blob/master/Documentation/Storage-Configuration/ceph-teardown.md>)
+3. Assisted / Agent-based Installer formats only **bootable** disks (first 512 bytes): <https://github.com/openshift/assisted-installer/issues/268>; Red Hat KCS 6979307: <https://access.redhat.com/solutions/6979307>
+4. Rook issue #15523 — a redeploy wipes only the boot device, so OSD disks from the old cluster are refused: <https://github.com/rook/rook/issues/15523>. Its result, the Rook option `wipeDevicesFromOtherClusters`, is **not** used here: not shown to be exposed by ODF, and a follow-up reports it skips encrypted (LUKS) devices, which these OSDs are.
+5. Red Hat Customer Portal discussion — "failed to get device already provisioned by ceph-volume raw: osd.1: belonging to a different ceph cluster": <https://access.redhat.com/discussions/27a06121-f7a2-4b45-9b1f-369903663405>
 
 ---
 
@@ -4004,7 +4207,7 @@ The guiding design is [strategy.md](./strategy.md) (Rev 8.2, Model 1). Rows are 
 | B-32 | OI-11 closed as owner-accepted risk | G-01 takes an optional `OI11=ACCEPTED\|CONFIRMED\|PENDING` argument (default ACCEPTED); G-07 passes ACCEPTED or CONFIRMED, INFO on PENDING | The run record shows whether OI-11 rests on Red Hat or on the owner | G-01, G-07 |
 | B-33 | — | Upgrading a v0.4 (Rev 8.1) cluster: moving Quay PG / Clair PG from `lvms-infra` to RBD and freeing worker Disk 3 from the LocalVolumeSet is **not scripted** (backup/restore, Part R) | Data migration, site-specific | OD-02, OD-05 |
 | B-34 | §1 / §7.2 channels (OI-14 closed) | `CH_LOKI` / `CH_LOGGING` = `stable-6.7` (was the placeholder `stable-6.x`, which no catalog offers); rendered OperatorGroup files carry a "do not apply by hand" header; PL-07 failure row for the Loki schema webhook | Checked against `redhat-operator-index:v4.22` (2026-12-15) and the CRD schemas of its head bundles; OP-01 would have failed on `stable-6.x`. Webhook behaviour seen on CRC 5.0.0 (R9) | OP-01, OP-02, PL-07 |
-| B-35 | §8.4 local-cluster add-ons; §8.8 / §8.9 console | VZ-04 step 2b: AddOnDeploymentConfig `hub-addon-infra-placement` referenced by every local-cluster add-on except `hypershift-addon` (R11). PL-08 / PL-09 enable `gitops-plugin` / `pipelines-console-plugin` (R12) | Add-on agents got the infra selector without the master tolerations, and CLI installs leave console plugins off; both seen on CRC 5.0.0 (ACM 5.0.1, GitOps / Pipelines `latest`). `multicluster-engine-operator` and `hcp-cli-download` placement is still open (R11) | VZ-04, PL-08, PL-09 |
+| B-35 | §8.4 local-cluster add-ons; §8.8 / §8.9 console | VZ-04 step 2b: AddOnDeploymentConfig `hub-addon-infra-placement` referenced by every local-cluster add-on except `hypershift-addon` (R11). PL-08 / PL-09 enable `gitops-plugin` / `pipelines-console-plugin` (R12) | Add-on agents got the infra selector without the master tolerations, and CLI installs leave console plugins off; both seen on CRC 5.0.0 (ACM 5.0.1, GitOps / Pipelines `latest`). `hcp-cli-download` has no `nodeSelector`, so namespace `multicluster-engine` gets `node-role.kubernetes.io/infra=` (VZ-04 step 3b, R11) | VZ-04, PL-08, PL-09 |
 
 # Appendix C — Risk Register
 

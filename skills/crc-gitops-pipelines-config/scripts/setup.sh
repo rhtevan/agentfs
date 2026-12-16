@@ -51,6 +51,7 @@ csv_name()  { oc get csv -n "$1" -l "operators.coreos.com/$2.$1" -o jsonpath='{.
 sub_sel()   { oc get sub "$2" -n "$1" -o json 2>/dev/null | jq -e --arg k "$INFRA_KEY" '(.spec.config.nodeSelector // {}) | has($k)' >/dev/null; }
 plugin_on() { oc get consoles.operator.openshift.io cluster -o json 2>/dev/null | jq -e --arg p "$1" '(.spec.plugins // []) | index($p) != null' >/dev/null; }
 run_on_infra() { [[ "$(oc get gitopsservice cluster -o jsonpath='{.spec.runOnInfra}' 2>/dev/null)" == true ]]; }
+gitops_sel()   { oc get gitopsservice cluster -o json 2>/dev/null | jq -e --arg k "$INFRA_KEY" '(.spec.nodeSelector // {}) | has($k)' >/dev/null; }
 tekton_sel()   { oc get tektonconfig config -o json 2>/dev/null | jq -e --arg k "$INFRA_KEY" '(.spec.config.nodeSelector // {}) | has($k)' >/dev/null; }
 tekton_ready() { [[ "$(oc get tektonconfig config -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == True ]]; }
 label_present() { [[ -n "$(oc get nodes -l "$INFRA_KEY" -o name 2>/dev/null)" ]]; }
@@ -79,12 +80,14 @@ run_check() {
       sub_sel "$G_NS" "$G_PKG" && state ok "GitOps Subscription nodeSelector" || state no "GitOps Subscription without infra nodeSelector"
       sub_sel "$P_NS" "$P_PKG" && state ok "Pipelines Subscription nodeSelector" || state no "Pipelines Subscription without infra nodeSelector"
       run_on_infra && state ok "GitopsService runOnInfra" || state no "GitopsService runOnInfra not true"
+      gitops_sel && state ok "GitopsService nodeSelector (gitops-plugin)" || state no "GitopsService without infra nodeSelector (gitops-plugin)"
       tekton_sel && state ok "TektonConfig nodeSelector" || state no "TektonConfig without infra nodeSelector"
       g=$(gaps); [[ -z "$g" ]] && state ok "placement audit: no gaps" || { state no "placement audit gaps:"; sed 's/^/      /' <<<"$g"; } ;;
     revert)
       sub_sel "$G_NS" "$G_PKG" && state no "GitOps Subscription still has the infra nodeSelector" || state ok "GitOps Subscription without infra nodeSelector"
       sub_sel "$P_NS" "$P_PKG" && state no "Pipelines Subscription still has the infra nodeSelector" || state ok "Pipelines Subscription without infra nodeSelector"
       run_on_infra && state no "GitopsService runOnInfra still true" || state ok "GitopsService runOnInfra off"
+      gitops_sel && state no "GitopsService still has the infra nodeSelector" || state ok "GitopsService without infra nodeSelector"
       tekton_sel && state no "TektonConfig still has the infra nodeSelector" || state ok "TektonConfig without infra nodeSelector"
       label_present && echo "   ℹ️  node label $INFRA_KEY kept while pods select it: $(infra_selector_users)" ;;
     keep)
@@ -162,12 +165,12 @@ ensure_plugins() {
 apply_placement() {
   case "$PLACEMENT" in
     infra)
-      oc patch gitopsservice cluster --type merge -p "{\"spec\":{\"runOnInfra\":true,\"tolerations\":$TOL_JSON}}" >/dev/null \
-        && echo "   ✅ GitopsService runOnInfra + tolerations" || fail "GitopsService patch failed"
+      oc patch gitopsservice cluster --type merge -p "{\"spec\":{\"runOnInfra\":true,\"nodeSelector\":$SEL_JSON,\"tolerations\":$TOL_JSON}}" >/dev/null \
+        && echo "   ✅ GitopsService runOnInfra + nodeSelector + tolerations" || fail "GitopsService patch failed"
       oc patch tektonconfig config --type merge -p "{\"spec\":{\"config\":{\"nodeSelector\":$SEL_JSON,\"tolerations\":$TOL_JSON}}}" >/dev/null \
         && echo "   ✅ TektonConfig nodeSelector + tolerations" || fail "TektonConfig patch failed" ;;
     revert)
-      oc patch gitopsservice cluster --type merge -p '{"spec":{"runOnInfra":false,"tolerations":null}}' >/dev/null \
+      oc patch gitopsservice cluster --type merge -p '{"spec":{"runOnInfra":false,"nodeSelector":null,"tolerations":null}}' >/dev/null \
         && echo "   ✅ GitopsService runOnInfra off" || fail "GitopsService patch failed"
       oc patch tektonconfig config --type merge -p '{"spec":{"config":{"nodeSelector":null,"tolerations":null}}}' >/dev/null \
         && echo "   ✅ TektonConfig nodeSelector removed" || fail "TektonConfig patch failed" ;;

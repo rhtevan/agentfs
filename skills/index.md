@@ -4,10 +4,10 @@
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [crc-gitops-pipelines-config](./crc-gitops-pipelines-config/SKILL.md) | openshift, crc, gitops, argocd, pipelines, tekton, console-plugin, placement | install gitops crc, install pipelines crc, gitops pipelines status, gitops pipelines infra placement, revert gitops pipelines placement | 2026-12-16 14:56 |
+| [crc-acm-config](./crc-acm-config/SKILL.md) | openshift, crc, acm, mce, hypershift, search, placement | install acm crc, configure acm crc, acm crc status, acm infra placement, revert acm placement | 2026-12-16 13:53 |
 | [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts, kubelet | crc post setup, configure crc monitoring, crc tune, crc max pods | 2026-12-16 12:13 |
 | [crc-cmd](./crc-cmd/SKILL.md) | openshift, crc, wrapper, shell | install crcstart, install crcstop, crc wrapper | 2026-12-16 12:12 |
-| [crc-acm-config](./crc-acm-config/SKILL.md) | openshift, crc, acm, mce, hypershift, search, placement | install acm crc, configure acm crc, acm crc status, acm infra placement, revert acm placement | 2026-12-15 22:44 |
-| [crc-gitops-pipelines-config](./crc-gitops-pipelines-config/SKILL.md) | openshift, crc, gitops, argocd, pipelines, tekton, console-plugin, placement | install gitops crc, install pipelines crc, gitops pipelines status, gitops pipelines infra placement, revert gitops pipelines placement | 2026-12-15 22:44 |
 | [crc-nmstate-config](./crc-nmstate-config/SKILL.md) | openshift, crc, networking, nmstate, operator | install nmstate, configure nmstate, nmstate operator | 2026-12-15 20:27 |
 | [crc-ols](./crc-ols/SKILL.md) | openshift, crc, lightspeed, ols, llm, provider-management, credentials, rotation | install ols, list ols providers, add ols provider, switch ols provider, switch ols model, remove ols provider, rotate ols key, ols credential status | 2026-12-14 13:54 |
 | [agentfs-setup](./agentfs-setup/SKILL.md) | agentfs, setup, scaffolding, guardrails, sync | setup agentfs, sync agentfs, upgrade agentfs | 2026-12-11 17:53 |

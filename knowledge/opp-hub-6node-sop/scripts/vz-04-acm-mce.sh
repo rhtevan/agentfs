@@ -10,6 +10,10 @@
 # controller, governance-policy-framework, klusterlet-addon-workmgr, managed-serviceaccount) get the infra
 # nodeSelector from the ManagedCluster but only infra tolerations (managed-serviceaccount gets neither), so they stay
 # Pending on the tainted masters. AddOnDeploymentConfig hub-addon-infra-placement fixes them (seen on CRC 5.0.0).
+# R11 (cont.): the multicluster-engine-operator gets its nodeSelector from the MCH (it copies the MCH nodeSelector
+# and tolerations into the MCE Subscription on its 5-min reconcile). hcp-cli-download (owned by
+# hypershift-addon-manager) has tolerations but no nodeSelector, so multicluster-engine gets the namespace selector
+# node-role.kubernetes.io/infra= instead of the empty one (tested on CRC 5.0.0, 2026-12-16).
 source "$(dirname "${BASH_SOURCE[0]}")/sop-lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/pl-lib.sh"
 ev=$(evidence VZ-04); man=$OPP_HOME/manifests/VZ-04; mkdir -p "$man"
@@ -62,13 +66,20 @@ info "rendered $man/multiclusterhub.yaml, hypershift-addon-placement-patch.yaml,
 dry_check VZ-04
 need_pass VZ-03
 
-# B2 helpers: annotate (never overwrite), then delete Pending pods that carry the worker selector (their
-# controller recreates them without it).
+# B2 helpers: annotate (never overwrite a value; multicluster-engine: unset or empty -> MCE_SEL, R11), then delete
+# Pending pods that carry the worker selector (their controller recreates them without it).
+MCE_SEL='node-role.kubernetes.io/infra='
 has_sel() { oc get ns "$1" -o json 2>/dev/null | jq -e '(.metadata.annotations // {}) | has("openshift.io/node-selector")' >/dev/null; }
-fence_acm() { local n p
+ns_sel() { oc get ns "$1" -o json 2>/dev/null | jq -r '.metadata.annotations["openshift.io/node-selector"] // "<unset>"'; }
+fence_acm() { local n p v
   for n in $ACM_NS; do
     oc get ns "$n" >/dev/null 2>&1 || continue
-    if ! has_sel "$n"; then
+    if [[ $n == multicluster-engine ]]; then
+      v=$(ns_sel "$n")
+      if [[ $v == "<unset>" || -z $v ]]; then
+        oc annotate --overwrite ns "$n" "openshift.io/node-selector=$MCE_SEL" >/dev/null && echo "$n ($MCE_SEL)" >>"$ev/annotated.txt"
+      fi
+    elif ! has_sel "$n"; then
       oc annotate ns "$n" openshift.io/node-selector= >/dev/null && echo "$n" >>"$ev/annotated.txt"
     fi
     for p in $(oc get pods -n "$n" -o json 2>/dev/null | jq -r '.items[] | select(.status.phase=="Pending")
@@ -91,7 +102,7 @@ place_addons() { local a
   oc get managedclusteraddons -n "$LC" -o json 2>/dev/null | jq -r '.items[] | select(.metadata.name != "hypershift-addon")
     | select([.spec.configs[]? | select(.resource=="addondeploymentconfigs" and .name=="hub-addon-infra-placement")] | length == 0)
     | select((.spec.configs // []) | length > 0) | .metadata.name' >"$ev/addons-skipped.txt"; }
-: >"$ev/addons-placed.txt"
+: >"$ev/addons-placed.txt"; : >"$ev/addons-skipped.txt"
 
 # 1. MultiClusterHub → Running, fencing new namespaces on every poll.
 if oc apply -f "$man/multiclusterhub.yaml" >"$ev/apply.txt" 2>&1; then ok "MultiClusterHub applied"
@@ -119,6 +130,9 @@ missing=""; present=0
 for n in $ACM_NS; do oc get ns "$n" >/dev/null 2>&1 || continue; present=$((present + 1)); has_sel "$n" || missing+="$n "; done
 [[ -z $missing ]] && ok "B2: $present ACM/MCE namespaces carry openshift.io/node-selector (newly annotated: $(wc -l <"$ev/annotated.txt"), pods recycled: $(wc -l <"$ev/recycled.txt"))" \
   || bad "B2: not annotated: ${missing% }"
+mce_v=$(ns_sel multicluster-engine)
+[[ $mce_v == "$MCE_SEL" ]] && ok "R11: namespace multicluster-engine has openshift.io/node-selector=$MCE_SEL" \
+  || bad "R11: namespace multicluster-engine has openshift.io/node-selector='$mce_v' (want '$MCE_SEL'; a site value is never overwritten, App B)"
 no_pending() { fence_acm; place_addons; local n
   for n in $ACM_NS; do [[ $(oc get pods -n "$n" -o json 2>/dev/null | jq '[.items[] | select(.status.phase=="Pending")] | length') == 0 ]] || return 1; done; }
 if wait_until 600 30 no_pending; then ok "no Pending pods in the ACM/MCE namespaces"
@@ -128,6 +142,17 @@ unref=$(oc get managedclusteraddons -n "$LC" -o json 2>/dev/null | jq -r '[.item
   | .metadata.name] | join(" ")')
 [[ -z $unref ]] && ok "R11: all local-cluster add-ons except hypershift-addon reference hub-addon-infra-placement (patched now: $(wc -l <"$ev/addons-placed.txt"))" \
   || bad "R11: add-ons without hub-addon-infra-placement: $unref (skipped because spec.configs was not empty: $(paste -sd' ' "$ev/addons-skipped.txt"))"
+
+# 2c. R11: a hcp-cli-download pod created before the namespace selector got the D1-02 worker selector and runs on a
+# worker (not Pending, so the fence does not catch it). Recycle it once; the new pod gets the infra selector.
+hcp_bad() { oc get pods -n multicluster-engine -o json 2>/dev/null | jq -r '.items[] | select(.metadata.name | startswith("hcp-cli-download"))
+  | select(((.spec.nodeSelector // {}) | has("node-role.kubernetes.io/infra")) | not) | .metadata.name'; }
+for p in $(hcp_bad); do oc delete pod "$p" -n multicluster-engine --wait=false >/dev/null 2>&1 && echo "multicluster-engine/$p" >>"$ev/recycled.txt"; done
+hcp_ok() { local c; c=$(oc get pods -n multicluster-engine -o json 2>/dev/null | jq '[.items[] | select(.metadata.name | startswith("hcp-cli-download"))
+  | select(.status.phase=="Running") | select((.spec.nodeSelector // {}) | has("node-role.kubernetes.io/infra"))] | length')
+  [[ ${c:-0} -ge 1 && -z $(hcp_bad) ]]; }
+if wait_until 300 15 hcp_ok; then ok "R11: hcp-cli-download Running with the infra nodeSelector"
+else bad "R11: hcp-cli-download not Running with the infra selector (without it: $(hcp_bad | paste -sd' '))"; fi
 
 # 3. §8.4A HyperShift add-on placement → add-on agent + HyperShift operator on Nodes 1-3.
 ADC=(addondeploymentconfig hypershift-addon-deploy-config -n multicluster-engine)

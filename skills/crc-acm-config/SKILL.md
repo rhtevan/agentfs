@@ -6,7 +6,7 @@ argument-hint: "[--check] [--infra-placement|--revert-placement] [--wait-secs N]
 compatibility: "CRC (OpenShift Local) 5.0 single node, maxPods ≥ 310, jq, ~8 GiB guest RAM headroom"
 metadata:
   author: agentfs
-  version: "1.0.0"
+  version: "1.1.0"
   model-tier: T3
   tags: [openshift, crc, acm, mce, hypershift, search, placement]
 user-invocable: true
@@ -40,7 +40,7 @@ agents that ignore the MultiClusterHub (MCH) tolerations.
 | S2 | MultiClusterHub `multiclusterhub` (Basic, master/control-plane/infra tolerations) reaches `Running` | `--check` `MultiClusterHub Running` |
 | S3 | Search DB on a PVC of the default StorageClass (`<sc>-search`, `SEARCH_SIZE` 10Gi), Bound | `--check` `Search DB on PVC … (Bound)` |
 | S4 | Preflight refuses to install with pod headroom < `MIN_FREE_PODS` (70) or a tripped host memory guard (PSI full avg60 > 10 %, zram data > 25 GiB); nothing changes | `PSI_MAX=0 setup.sh` → `❌ host memory guard tripped`, exit 1 |
-| S5 | `--infra-placement`: node label, Subscription + MCH nodeSelector, hypershift ADC nodePlacement, ADC `crc-infra-placement` referenced by every local-cluster addon except hypershift-addon; audit shows no unexpected gaps | `--check --infra-placement` → CONVERGED |
+| S5 | `--infra-placement`: node label, Subscription + MCH nodeSelector, hypershift ADC nodePlacement, ADC `crc-infra-placement` referenced by every local-cluster addon except hypershift-addon; namespace `multicluster-engine` node-selector `node-role.kubernetes.io/infra=` (unset or empty only) + `hcp-cli-download` pod recycled; audit shows no unexpected gaps | `--check --infra-placement` → CONVERGED |
 | S6 | `--revert-placement`: removes S5 in reverse order; removes the node label only when no live pod selects it | `--check --revert-placement` → CONVERGED; ⚠️ line names the namespaces that keep the label |
 | S7 | `--check` changes nothing and prints `DRY_RUN_RESULT=CONVERGED\|PENDING` | exit 0 + result line |
 
@@ -111,7 +111,7 @@ one `✅` / `⏳` / `❌` / `⚠️` / `ℹ️` line per object, then `✅ Done.
 - **Search on emptyDir:** the default Search DB loses its index on every pod restart. The PVC switch wipes the current index once; collectors rebuild it in minutes.
 - **hostpath PV is `Retain`:** deleting the `<sc>-search` PVC leaves the PV and its data on the CRC disk.
 - **Local-cluster addons:** application-manager, cert-policy-controller, cluster-proxy, config-policy-controller, governance-policy-framework, work-manager get the infra nodeSelector from the ManagedCluster but only `infra`/`dedicated` tolerations; managed-serviceaccount gets neither. On hardware with tainted masters they would stay Pending or land on workers. The ADC referenced from each ManagedClusterAddOn fixes both; it survives MCH reconciles.
-- **Expected audit exceptions:** `multicluster-engine-operator` (MCH copies only tolerations into the MCE Subscription), `hcp-cli-download`, Jobs. Reported as info, never as gaps.
+- **Expected audit exceptions:** Jobs only. `multicluster-engine-operator` gets the MCH nodeSelector through the MCE Subscription, but only on the MCH 5-min reconcile, so an audit right after the MCH patch can show it briefly. `hcp-cli-download` has no placement API; the `multicluster-engine` namespace node-selector covers it (R11, 2026-12-16).
 - **Search placement:** the Search CR inherits nodeSelector and tolerations from MCH; no Search patch is needed.
 
 ## Error Handling

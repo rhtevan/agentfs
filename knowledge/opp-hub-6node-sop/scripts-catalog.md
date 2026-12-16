@@ -2,7 +2,7 @@
 type: Script Catalog
 title: OPP hub SOP — scripts and templates
 status: draft
-description: Every script in scripts/ (61) and template in templates/, mapped to its SOP step, type and --dry-run support — Model 1 (strategy Rev 8.2).
+description: Every script in scripts/ (67) and template in templates/, mapped to its SOP step, type and --dry-run support — Model 1 (strategy Rev 8.2).
 ---
 
 # Scripts and templates
@@ -10,7 +10,7 @@ description: Every script in scripts/ (61) and template in templates/, mapped to
 Each SOP step runs exactly one script with one paste-ready line:
 `bash ~/opp-hub/sop/<script>.sh`. The execution contract is
 [DEC-11](./design-decisions.md#dec-11--copy-paste-execution-contract).
-Guiding design: [strategy.md](./strategy.md) Rev 8.2, Model 1 (SOP v0.5). 61 scripts in `scripts/`.
+Guiding design: [strategy.md](./strategy.md) Rev 8.2, Model 1 (SOP v0.5). 67 scripts in `scripts/`.
 
 | Rule | Meaning |
 |---|---|
@@ -30,7 +30,7 @@ outside the terminal · ⛔ destroys data on servers.
 
 | Script | Step | Type | `--dry-run` | Notes |
 |---|---|---|---|---|
-| [g00-tools.sh](./scripts/g00-tools.sh) | G-00 | 🔧 | yes | Checks bastion tools and extracts `openshift-install` |
+| [g00-tools.sh](./scripts/g00-tools.sh) | G-00 | 🔧 | yes | Checks bastion tools (incl. `roxctl` for SAT-23) and extracts `openshift-install` |
 | [g01-record.sh](./scripts/g01-record.sh) | G-01 | ✋ 🔧 | no | `g01-record.sh APPROVED\|CONDITIONAL\|DENIED [OI11=ACCEPTED\|CONFIRMED\|PENDING]`. Records the written Red Hat confirmations OI-02 (LVMS + ODF), OI-07 (`MASTERS_EXEMPT`), OI-10 (hosted etcd position) and the OI-11 state (default ACCEPTED = owner-accepted risk; CONFIRMED = Red Hat in writing). DENIED on OI-02 stops the build |
 | [g05-record.sh](./scripts/g05-record.sh) | G-05 | ✋ 🔍 | no | Checks the signed network attestation |
 | [g03-dns.sh](./scripts/g03-dns.sh) | G-03 | 🔍 | no | Forward and reverse DNS on every server |
@@ -40,6 +40,7 @@ outside the terminal · ⛔ destroys data on servers.
 | [g02-collect.sh](./scripts/g02-collect.sh) | G-02 (3) | 🔍 | no | Reports, jumbo/LACP mesh, comparison with params, SAT-02 worker OSD disk (Disks 4+) uniformity |
 | [g02-hw-discovery.sh](./scripts/g02-hw-discovery.sh) | G-02 | 🔍 | no | Runs on the node (sent by `g02-collect.sh`). Do not run it on the bastion |
 | [g02-check.sh](./scripts/g02-check.sh) | G-02 | 🔍 | no | `g02-check.sh <node> <report>`. Called by `g02-collect.sh`. Rev 8.2: `bond1` ports on **all** nodes (speed ≥ `BOND1_LINK_GBPS`), worker Disk 3 (`WORKER_RESERVED_DISK_PATH`) present and not in `WORKER_OSD_PATHS` |
+| [g02-wipe-disks.sh](./scripts/g02-wipe-disks.sh) | G-02 D2, Part R | ⛔ | yes (scan) | Repeated installs only. From the live ISO: Rook "Zapping Devices" steps on data disks that are not clean (master Disk 3 + LVMS, worker reserved + OSD); never the root disk; refuses while an API answers (R16) |
 | [g04-ntp.sh](./scripts/g04-ntp.sh) | G-04 | 🔍 | no | NTP from every node while it is in the live ISO |
 | [g06-subs.sh](./scripts/g06-subs.sh) | G-06 | ✋ 🔍 | no | `g06-subs.sh` prints the required count (3 workers × 3 = 9 OPP subscriptions; masters per OI-07). `g06-subs.sh <entitled>` checks it |
 | [g07-go.sh](./scripts/g07-go.sh) | G-07 | 🔍 🔧 | no | Writes the GO record that Day-0 requires. Checks the reserved worker Disk 3 is not an OSD path; OI-11 ACCEPTED or CONFIRMED is PASS, PENDING is INFO |
@@ -123,13 +124,25 @@ outside the terminal · ⛔ destroys data on servers.
 | [vz-05-hostedcluster.sh](./scripts/vz-05-hostedcluster.sh) | VZ-05 | 🔧 | yes | Guest network overlap check; hub release image + HyperShift support check; Secrets incl. aescbc key created once (D6); HostedCluster (etcd 3 × `HCP_ETCD_SIZE` on `HCP_ETCD_SC`) + NodePool → Available, 2/2, version Completed |
 | [vz-06-audit.sh](./scripts/vz-06-audit.sh) | VZ-06 | 🔍 | — | SAT-08 (CNV half + PL-05 re-run), SAT-16 (incl. HCP pod MTU), SAT-17, hosted MTU (M1), VMs live-migratable, live migration network = `migration-network` (DEC-20); stamps SAT-HOLD T0 |
 
+## Site acceptance (Part 10)
+
+| Script | Step | Type | `--dry-run` | Notes |
+|---|---|---|---|---|
+| [sat-13-ceph.sh](./scripts/sat-13-ceph.sh) | SAT-13 | 🔍 | no | `ceph status` / `osd tree` via the `rook-ceph-operator` pod: `HEALTH_OK`, 3 × `OSD_PER_NODE` up and in, `OSD_PER_NODE` per worker |
+| [sat-24-hosted-etcd.sh](./scripts/sat-24-hosted-etcd.sh) | SAT-24 | 🔍 | no | Hosted etcd p99 WAL fsync < 10 ms per member over the SAT-HOLD window (≥ 1 h, ≤ 24 h). FAIL → Appendix I decision |
+| [sat-18-headroom.sh](./scripts/sat-18-headroom.sh) | SAT-18 | 🔍 | no | Platform namespaces Running, then the four strategy Appendix A gates with per-master values. Needs ≥ 24 h since T0 |
+| [sat-23-backups.sh](./scripts/sat-23-backups.sh) | SAT-23 | 🔧 | yes | §11.3 backup set to `~/opp-hub/backup/<UTC>/` (mode 700); checks ACS (`roxctl`) and the RHACM `BackupSchedule`; clock skew < 0.05 s |
+| [sat-14-etcd-perf.sh](./scripts/sat-14-etcd-perf.sh) | SAT-14 | 🔧 | yes | `ETCD_PERF_IMAGE` on each master against `/var/lib/etcd/sat14-etcd-perf`, no `:Z`; p99 fdatasync < 10 ms |
+
+SAT-20, SAT-21, SAT-25 and SAT-26 have no script: ✋ runbooks with evidence (Part 11).
+
 ## Shared helpers
 
 | Script | Used by | Notes |
 |---|---|---|
 | [sop-lib.sh](./scripts/sop-lib.sh) | every script | Loads params, state, evidence, `approve`, `redfish`. Do not run it on its own |
 | [op-lib.sh](./scripts/op-lib.sh) | OP-01…OP-04, PL-05 | Operator table (`op_rows`), InstallPlan allowlist (`op_csv_allowed`, `op_plan_verdict`), infra `spec.config` (ODF: none, DEC-16), OperatorGroup names (`op_og_name`, incl. the shared `workload-availability-group`). Pure functions, unit-testable |
-| [pl-lib.sh](./scripts/pl-lib.sh) | OD-04, OD-05, pl-01…pl-10, vz-01…vz-06 | `infra_tol`, `off_masters` / `off_workers` (fail-closed pod placement checks), `cond` (condition status), `wait_until` (poll with timeout), `prom_query` (in-cluster Prometheus) |
+| [pl-lib.sh](./scripts/pl-lib.sh) | OD-04, OD-05, pl-01…pl-10, vz-01…vz-06, SAT-18, SAT-24 | `infra_tol`, `off_masters` / `off_workers` (fail-closed pod placement checks), `cond` (condition status), `wait_until` (poll with timeout), `prom_query` / `prom_json` (in-cluster Prometheus: first value / full result) |
 | [redfish-vmedia.sh](./scripts/redfish-vmedia.sh) | G-02, D0-07, D0-10 | `status`, `boot <iso> [nodes]`, `eject [nodes]`. `boot` power-cycles servers |
 
 ## Templates
@@ -139,7 +152,13 @@ outside the terminal · ⛔ destroys data on servers.
 | [opp-hub.params.env.example](./templates/opp-hub.params.env.example) | S-02 | Copy to `~/opp-hub/opp-hub.params.env` and fill it in. Placeholders only |
 | [g05-attestation.md.tmpl](./templates/g05-attestation.md.tmpl) | G-05 | Network team ticks N1–N8 and signs |
 
-Scripts for Parts 10–11 (SAT-13 record, SAT-14, SAT-18, SAT-20, SAT-21, SAT-23, SAT-24, SAT-25, SAT-26) and Part R are added here as those sections are written.
+Part 11 runbooks have no scripts.
+
+## Test note (2026-12-16)
+
+* Read-only `oc` shim against a live CRC (OCP 5.0) for OP-01…OP-04, SN-01, PL-07…PL-09, VZ-04: found R13, R14 and a cosmetic VZ-04 defect, all fixed. Strategy Appendix A queries parsed on CRC (R15).
+* [scripts/tests/sop-lib-gates.test.sh](./scripts/tests/sop-lib-gates.test.sh): 16/16 gate cases, no cluster.
+* Part 10 scripts and `g02-wipe-disks.sh`: `bash -n`, `shellcheck`, `--dry-run` (SAT-14, SAT-23 → `PENDING`; G-02 wipe → `PENDING` / `CONVERGED` with a fake `ssh`, plus the wipe and not-live-ISO paths), the `need_pass`, T0 and placeholder-path guards, and a canned-output `oc` for the SAT-13 / SAT-18 / SAT-23 / SAT-24 parsing (PASS and FAIL cases). Not run on a cluster.
 
 ## Test note (v0.5, 2026-12-15)
 

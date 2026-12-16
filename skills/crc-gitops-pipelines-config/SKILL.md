@@ -6,7 +6,7 @@ argument-hint: "[--check] [--infra-placement|--revert-placement]"
 compatibility: "CRC (OpenShift Local) 5.0 single node, jq, ~45 free pod slots"
 metadata:
   author: agentfs
-  version: "1.0.0"
+  version: "1.1.0"
   model-tier: T3
   tags: [openshift, crc, gitops, argocd, pipelines, tekton, console-plugin, placement]
 user-invocable: true
@@ -40,7 +40,7 @@ dry-run fails until the GitOps operator namespace exists.
 | S1 | GitOps: namespace `openshift-gitops-operator`, AllNamespaces OperatorGroup only when none exists, Subscription (package default channel or `GITOPS_CHANNEL`), Automatic; CSV Succeeded (found by OLM label) | `--check` `GitOps CSV … Succeeded` |
 | S2 | Pipelines: Subscription in `openshift-operators` using its single existing OperatorGroup (never adds one); CSV Succeeded; TektonConfig `config` Ready | `--check` `Pipelines CSV … Succeeded`, `TektonConfig config Ready` |
 | S3 | Console plugins `gitops-plugin` and `pipelines-console-plugin` are in `consoles.operator.openshift.io` `spec.plugins`, appended with a JSON patch (other plugins untouched) | `--check` `console plugin … enabled` |
-| S4 | `--infra-placement`: node label, both Subscriptions with infra nodeSelector + tolerations, GitopsService `runOnInfra` + tolerations, TektonConfig nodeSelector + tolerations; audit shows no gaps | `--check --infra-placement` → CONVERGED |
+| S4 | `--infra-placement`: node label, both Subscriptions with infra nodeSelector + tolerations, GitopsService `runOnInfra` + infra nodeSelector (reaches `gitops-plugin`, R13) + tolerations, TektonConfig nodeSelector + tolerations; audit shows no gaps | `--check --infra-placement` → CONVERGED |
 | S5 | `--revert-placement`: removes S4; removes the node label only when no live pod selects it | `--check --revert-placement` → CONVERGED; ⚠️ line names the namespaces that keep the label |
 | S6 | `--check` changes nothing and prints `DRY_RUN_RESULT=CONVERGED\|PENDING` | exit 0 + result line |
 

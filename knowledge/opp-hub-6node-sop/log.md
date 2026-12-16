@@ -2,6 +2,124 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-16 16:15
+- strategy Rev 8.2 errata: Appendix J.1 validation status (known limits) (knowledge/opp-hub-6node-sop/strategy.md)
+
+## 2026-12-16 16:09
+- Catalog: G-00 roxctl (knowledge/opp-hub-6node-sop/scripts-catalog.md)
+- roxctl wording (knowledge/opp-hub-6node-sop/sop.md)
+- G-00 roxctl; SAT-23 OI-16, SAT-24 OI-17 references (knowledge/opp-hub-6node-sop/sop.md)
+
+## 2026-12-16 16:08
+- G-00 checks roxctl (SAT-23) (knowledge/opp-hub-6node-sop/scripts/g00-tools.sh)
+- Errata row names §7.1 (knowledge/opp-hub-6node-sop/strategy.md)
+
+## 2026-12-16 16:07
+- Errata: multicluster-engine annotation in §7.1 (knowledge/opp-hub-6node-sop/strategy.md)
+- Rev 8.2 errata: R11/R12/R13 text, OI-16/OI-17, revision row (knowledge/opp-hub-6node-sop/strategy.md)
+
+## 2026-12-16 16:03
+- index: findings R1-R16 (knowledge/opp-hub-6node-sop/index.md)
+- R16: data-disk leftovers on repeated installs (knowledge/opp-hub-6node-sop/review-findings.md)
+
+## 2026-12-16 16:02
+- Catalog: g02-wipe-disks replaces r-01-reset (knowledge/opp-hub-6node-sop/scripts-catalog.md)
+- G-02 D2 wipe step; Part R rewritten: manual wipe + public references (R16) (knowledge/opp-hub-6node-sop/sop.md)
+
+## 2026-12-16 16:00
+- New G-02 wipe (⛔ opt-in, Rook zap steps) for repeated installs (knowledge/opp-hub-6node-sop/scripts/g02-wipe-disks.sh)
+
+## 2026-12-16 15:59
+- Removed R-01 reset (installer + G-02 wipe replace it) (knowledge/opp-hub-6node-sop/scripts/r-01-reset.sh)
+
+## 2026-12-16 15:40
+- index: Parts 1-10 + R written, 67 scripts (knowledge/opp-hub-6node-sop/index.md)
+
+## 2026-12-16 15:39
+- Catalog: Part 10 + Part R scripts, 67 total (knowledge/opp-hub-6node-sop/scripts-catalog.md)
+- Part 10 SAT-13/24/18/23/14 steps + Part R R-01 (knowledge/opp-hub-6node-sop/sop.md)
+
+## 2026-12-16 15:37
+- SAT-23: key count display (knowledge/opp-hub-6node-sop/scripts/sat-23-backups.sh)
+
+## 2026-12-16 15:36
+- SAT-18: 2-decimal percentages (knowledge/opp-hub-6node-sop/scripts/sat-18-headroom.sh)
+
+## 2026-12-16 15:35
+- R-01: SC2087 intent comment (knowledge/opp-hub-6node-sop/scripts/r-01-reset.sh)
+- New R-01 reset script (Part R, ⛔) (knowledge/opp-hub-6node-sop/scripts/r-01-reset.sh)
+
+## 2026-12-16 15:33
+- Add ETCD_PERF_IMAGE (SAT-14) to params example (knowledge/opp-hub-6node-sop/templates/opp-hub.params.env.example)
+- New SAT-14 hub etcd-perf script (test dir, no :Z) (knowledge/opp-hub-6node-sop/scripts/sat-14-etcd-perf.sh)
+
+## 2026-12-16 15:32
+- New SAT-23 backup set + clock skew script (knowledge/opp-hub-6node-sop/scripts/sat-23-backups.sh)
+
+## 2026-12-16 15:31
+- New SAT-18 master headroom script (App A PromQL) (knowledge/opp-hub-6node-sop/scripts/sat-18-headroom.sh)
+
+## 2026-12-16 15:30
+- New SAT-24 hosted etcd p99 WAL fsync script (knowledge/opp-hub-6node-sop/scripts/sat-24-hosted-etcd.sh)
+- New SAT-13 Ceph health record script (knowledge/opp-hub-6node-sop/scripts/sat-13-ceph.sh)
+- pl-lib: prom_json helper for SAT evidence (knowledge/opp-hub-6node-sop/scripts/pl-lib.sh)
+
+## 2026-12-16 15:23
+- dir moved to scripts/tests (knowledge/opp-hub-6node-sop/tests)
+
+## 2026-12-16 15:22
+- new dir: gate unit test (knowledge/opp-hub-6node-sop/scripts/tests)
+- index: gate test entry (knowledge/opp-hub-6node-sop/index.md)
+- gate unit test, 16 cases (milestone step 3) (knowledge/opp-hub-6node-sop/scripts/tests/sop-lib-gates.test.sh)
+
+## 2026-12-16 15:21
+- moved to scripts/tests/ (knowledge/opp-hub-6node-sop/tests/sop-lib-gates.test.sh)
+
+## 2026-12-16 15:20
+- gate unit test, 16 cases (milestone step 3) (knowledge/opp-hub-6node-sop/tests/sop-lib-gates.test.sh)
+- index: gate test entry (knowledge/opp-hub-6node-sop/index.md)
+- gate unit test, 16 cases (milestone step 3) (knowledge/opp-hub-6node-sop/tests/sop-lib-gates.test.sh)
+
+## 2026-12-16 15:19
+- index: gate test entry (knowledge/opp-hub-6node-sop/index.md)
+- gate unit test, 16 cases (milestone step 3) (knowledge/opp-hub-6node-sop/tests/sop-lib-gates.test.sh)
+
+## 2026-12-16 15:12
+- R1–R15 (knowledge/opp-hub-6node-sop/index.md)
+- R15 App A Q4 per-node aggregation (knowledge/opp-hub-6node-sop/review-findings.md)
+
+## 2026-12-16 15:11
+- App A Q4: avg by (instance) (CRC PromQL check, R15) (knowledge/opp-hub-6node-sop/strategy.md)
+
+## 2026-12-16 15:04
+- R14: ocs-tls-profiles in OP_DEP_ALLOW (CRC-JSON finding F1) (knowledge/opp-hub-6node-sop/index.md)
+- R14: ocs-tls-profiles in OP_DEP_ALLOW (CRC-JSON finding F1) (knowledge/opp-hub-6node-sop/review-findings.md)
+- R14: ocs-tls-profiles in OP_DEP_ALLOW (CRC-JSON finding F1) (knowledge/opp-hub-6node-sop/sop.md)
+
+## 2026-12-16 15:03
+- R14: ocs-tls-profiles in OP_DEP_ALLOW (CRC-JSON finding F1) (knowledge/opp-hub-6node-sop/templates/opp-hub.params.env.example)
+
+## 2026-12-16 14:59
+- strategy: spell out abbreviations at first use + Appendix K Abbreviations (knowledge/opp-hub-6node-sop/strategy.md)
+
+## 2026-12-16 14:55
+- R13: GitopsService nodeSelector reaches gitops-plugin (CRC-JSON check finding) (knowledge/opp-hub-6node-sop/index.md)
+
+## 2026-12-16 14:54
+- R13: GitopsService nodeSelector reaches gitops-plugin (CRC-JSON check finding) (knowledge/opp-hub-6node-sop/review-findings.md)
+- R13: GitopsService nodeSelector reaches gitops-plugin (CRC-JSON check finding) (knowledge/opp-hub-6node-sop/sop.md)
+- R13: GitopsService nodeSelector reaches gitops-plugin (CRC-JSON check finding) (knowledge/opp-hub-6node-sop/scripts/pl-08-gitops.sh)
+
+## 2026-12-16 14:46
+- VZ-04: init addons-skipped.txt (F3, CRC JSON check) (knowledge/opp-hub-6node-sop/scripts/vz-04-acm-mce.sh)
+
+## 2026-12-16 13:51
+- R11 fixed-in-SOP: MCE operator correction, hcp-cli-download namespace selector (knowledge/opp-hub-6node-sop/review-findings.md)
+- VZ-04 R11: multicluster-engine infra selector, hcp-cli-download step 3b, failure rows, B-35 (knowledge/opp-hub-6node-sop/sop.md)
+
+## 2026-12-16 13:50
+- VZ-04 R11: multicluster-engine namespace infra selector + hcp-cli-download check (knowledge/opp-hub-6node-sop/scripts/vz-04-acm-mce.sh)
+
 ## 2026-12-15 22:53
 - R11/R12 findings, seam 9 MCE 5.0 v1beta1, ACM pod-count note, index R1-R12 (knowledge/opp-hub-6node-sop/index.md)
 

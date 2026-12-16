@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/sop-lib.sh"
 require_vars OCP_VERSION OCP_RELEASE_IMAGE PULL_SECRET_FILE SSH_PUBKEY_FILE BMC_NETRC BUTANE_VARIANT_VERSION
 echo "G-00 bastion tooling on $(hostname)"
-for t in oc butane nmstatectl jq curl dig podman ssh tmux python3 base64; do
+for t in oc butane nmstatectl jq curl dig podman ssh tmux python3 base64 roxctl; do   # roxctl: SAT-23 ACS backup
   if command -v "$t" >/dev/null; then ok "tool $t"; else bad "tool $t missing"; fi; done
 if date -d '@0' +%s >/dev/null 2>&1; then ok "GNU date"; else bad "GNU date -d not available"; fi
 if curl --help all 2>/dev/null | grep -q -- --fail-with-body; then ok "curl --fail-with-body"; else bad "curl too old (need >= 7.76)"; fi

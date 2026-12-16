@@ -21,6 +21,9 @@ off_masters() { local ns=$1 sel=${2:-} json
 # prom_query <promql> — first sample value from the in-cluster Prometheus (empty if none).
 prom_query() { oc exec -n openshift-monitoring prometheus-k8s-0 -c prometheus </dev/null -- \
   curl -s --data-urlencode "query=$1" http://localhost:9090/api/v1/query 2>/dev/null | jq -r '.data.result[0].value[1] // empty' 2>/dev/null; }
+# prom_json <promql> — the full result array as compact JSON ([] if none). Used by the SAT scripts for per-node evidence.
+prom_json() { local r; r=$(oc exec -n openshift-monitoring prometheus-k8s-0 -c prometheus </dev/null -- \
+  curl -s --data-urlencode "query=$1" http://localhost:9090/api/v1/query 2>/dev/null | jq -c '.data.result // []' 2>/dev/null); printf '%s\n' "${r:-[]}"; }
 
 # off_workers <namespace> [label-selector] — prints "pod@node" for every Running/Pending pod that is NOT on
 # Nodes 4-6. DaemonSet pods ARE included (CNV / HCP must stay on the hypervisors); static pods are skipped.
