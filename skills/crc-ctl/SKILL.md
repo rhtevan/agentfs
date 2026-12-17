@@ -7,7 +7,7 @@ argument-hint: "'start crc', 'stop crc', 'clean crc'"
 compatibility: "Requires crcstart/crcstop wrappers installed via crc-cmd skill"
 metadata:
   author: agentfs
-  version: "2.2.0"
+  version: "3.0.0"
   model-tier: T3
   tags: [crc, openshift, openshift-local, cluster, operations, cleanup]
 user-invocable: true
@@ -53,6 +53,9 @@ Execute each step in order and verify before proceeding.
 - CRC installed and configured with libvirt driver
 - `virsh` available (from `libvirt-client` package)
 - SSH accessible into CRC VM on `127.0.0.1:2222` (for cleanup operations)
+- `oc` current context pointed at `https://api.crc.testing:6443` and
+  logged in (cleanup refuses to run against any other cluster)
+- `jq` and `numfmt` (coreutils) on the host (cleanup measurement)
 
 ## Workflow
 
@@ -68,11 +71,34 @@ The agent MUST follow the Stopping procedure below.
 
 ### Step 3 — Clean
 
-The agent MUST run:
+Cleanup is destructive (images, logs, pods cannot be restored).
+Follow 3a–3d in order.
+
+**3a — Dry-run.** The agent MUST run:
 
 ```bash
-bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh
+bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --dry-run --targets all
 ```
+
+**3b — Read the signal.**
+- `DRY_RUN_RESULT=CONVERGED` → report "nothing to reclaim" and stop.
+- `DRY_RUN_RESULT=PENDING` → go to 3c.
+- `DRY_RUN_RESULT=UNKNOWN`, no signal line, or non-zero exit → report
+  the output and stop. Do NOT apply.
+
+**3c — Ask for approval per target.** Copy the per-target lines into
+the reply. Ask the user which targets to apply. `PENDING` is NOT
+approval. A general request such as "free some space" is NOT approval.
+Wait for the user to name the targets.
+
+**3d — Apply the approved targets only.** The agent MUST run:
+
+```bash
+bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --targets <approved,targets>
+```
+
+Report the per-target results, the `/sysroot` before/after, and the
+`APPLY_RESULT` line.
 
 ### Step 4 — Status
 
@@ -80,8 +106,22 @@ The agent MUST run `crc status` and report the output.
 
 ## Output Contract
 
-- Exit 0 from crc-cleanup.sh → cleanup completed successfully
-- Exit 1 → cleanup failed, report error
+`crc-cleanup.sh` follows the AgentFS `--dry-run` contract.
+
+| Mode | Last signal line | Exit | Meaning |
+|------|------------------|:----:|---------|
+| `--dry-run` | `DRY_RUN_RESULT=PENDING` | 0 | ≥1 selected target has something to reclaim |
+| `--dry-run` | `DRY_RUN_RESULT=CONVERGED` | 0 | Nothing to reclaim for the selected targets |
+| `--dry-run` | `DRY_RUN_RESULT=UNKNOWN` | 1 | A selected target could not be measured. Do not apply |
+| apply | `APPLY_RESULT=OK` | 0 | Every selected step succeeded |
+| apply | `APPLY_RESULT=PARTIAL` | 0 | ≥1 step failed; the `FAILED:` lines name it |
+| any | `ERROR: …` (stderr) | 1 | Precondition failed: VM down, SSH, `oc` not on CRC, not logged in |
+| any | `ERROR: …` + `No changes made.` | 2 | Usage error: unknown argument or target |
+
+Dry-run per-target lines: `[dry-run] <target>: WOULD … | NO CHANGE …`
+for selected targets, `[skipped] <target>: not selected, would …` for
+the rest. Image sizes are an upper bound (shared layers). Sizes are
+binary units (GiB); `crc status` prints decimal GB for the same disk.
 
 ---
 
@@ -200,33 +240,40 @@ reclaims this space without affecting running workloads.
 
 ### What gets cleaned
 
-| Target | Location (inside VM) | Method |
-|--------|---------------------|--------|
-| Unused container images | `/var/lib/containers/storage/overlay/` | `crictl rmi --prune` |
-| Journal logs | `/var/log/journal/` | `journalctl --vacuum-size=256M` |
-| Old API server logs | `/var/log/kube-apiserver/`, `/var/log/openshift-apiserver/`, `/var/log/oauth-apiserver/` | Delete `.log` files older than 3 days |
-| Completed pods | All namespaces | `oc delete pods --field-selector=status.phase=Succeeded` and `Failed` |
+| `--targets` | Default | Location (inside VM) | Method | Dry-run measures | Loss |
+|-------------|:-------:|----------------------|--------|------------------|------|
+| `images` | ✅ | `/var/lib/containers/storage/` | `crictl rmi --prune` | Unpinned images no container (any state) references; count + summed size | Re-pull on next use (needs network + pull secret) |
+| `journal` | ✅ | `/var/log/journal/` | `journalctl --vacuum-size=256M` | `min(archived, total − 256MiB)` | Old system logs |
+| `apilogs` | ✅ | `/var/log/{kube,openshift,oauth}-apiserver/` | Delete `*.log` older than 3 days | Count + size of matching files | Audit history |
+| `succeeded` | ✅ | All namespaces | `oc delete pods --field-selector=status.phase=Succeeded` | Count by namespace | Completed job output |
+| `failed` | ❌ opt-in | All namespaces | `oc delete pods --field-selector=status.phase=Failed` | Count by namespace | Debug/demo evidence |
+
+`--targets all` selects all five. Unknown targets exit 2.
 
 ### Run cleanup
 
+Preview (read-only, measures every target):
+
 ```bash
-bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh
+bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --dry-run --targets all
 ```
 
-For a preview without making changes:
+Apply only approved targets:
 
 ```bash
-bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --dry-run
+bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --targets images,journal
 ```
 
 The script:
-1. Checks CRC VM is running and SSH is accessible
-2. Reports disk usage before cleanup
-3. Prunes unused container images (`crictl rmi --prune`)
-4. Vacuums journal logs down to 256 MB
-5. Deletes API server logs older than 3 days
-6. Deletes completed and failed pods
-7. Reports disk usage after cleanup with total reclaimed
+1. Rejects unknown arguments and targets (exit 2, nothing changed)
+2. Checks CRC VM is running, SSH works, and `oc` points at
+   `https://api.crc.testing:6443` (exit 1 otherwise)
+3. Reports `/sysroot` usage, the cluster, and the selected targets
+4. Dry-run: measures every target, prints per-target lines and
+   `DRY_RUN_RESULT`, and exits
+5. Apply: runs only the selected targets and reports each step's real
+   count or error
+6. Reports `/sysroot` usage after, the space reclaimed, and `APPLY_RESULT`
 
 ### When to run cleanup
 
@@ -240,8 +287,8 @@ The script:
 |--------|---------|----------|
 | Start cluster | `crcstart` | ~~`crc start`~~ |
 | Stop cluster | `crcstop` | ~~`crc stop`~~ |
-| Clean up disk | `bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh` | — |
-| Clean up (preview) | `bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --dry-run` | — |
+| Clean up (preview) | `bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --dry-run --targets all` | — |
+| Clean up (approved targets) | `bash ~/.agents/skills/crc-ctl/scripts/crc-cleanup.sh --targets <list>` | Apply without a dry-run and approval |
 | Check version | `crc version` | — |
 | Check status | `crc status` | — |
 | Start with debug | `crcstart -- --log-level debug` | — |
@@ -254,20 +301,35 @@ The script:
   or catalog refreshes, old image layers linger in
   `/var/lib/containers/storage/overlay/`. This is the single largest
   source of disk waste — the 2026-08-27 cleanup freed ~74 GB mostly
-  from this.
+  from this. The dry-run size is an upper bound: layers shared with
+  kept images are not freed.
+- **Pruned images re-pull on next use.** Images of scaled-down
+  workloads, CronJobs and must-gather are pruned too. Re-pulls need
+  network and the pull secret, so prune before an offline demo with care.
 - **`/var/home/ezhang/` inside the VM** is a passthrough mount of the
   host home directory. It shows as ~275 GB in `du` inside the VM but
   is NOT consuming VM disk — ignore it when diagnosing VM disk usage.
-- **The CRC VM root filesystem uses composefs.** `df /` shows the
-  composefs overlay at 100% — this is normal and not the filesystem
-  you're monitoring. The relevant mount is the one reported by
-  `crc status` (the `/sysroot` or backing disk).
+- **Measure `/sysroot`, never `/`.** The CRC VM root is a composefs
+  overlay: `df /` shows a small, near-empty filesystem (11G, ~2% on
+  2026-12-17) that cleanup never changes. The VM disk is `/dev/vda4`,
+  mounted at `/sysroot` and `/var`. Before v3.0.0 the script measured
+  `df /`, so "Total space reclaimed" was always ~0.
+- **GiB vs GB.** The script prints binary units (`115GiB of 240GiB`);
+  `crc status` prints decimal units (`123GB of 257GB`) for the same disk.
+- **`oc` follows the current context.** Pod targets delete across all
+  namespaces. The script refuses to run unless
+  `oc whoami --show-server` is `https://api.crc.testing:6443`, so a
+  context left on another cluster cannot lose pods there.
+- **Failed pods are evidence.** Incident and OLS demos create failing
+  pods on purpose. `failed` is opt-in for this reason.
 - **`openshift-marketplace` pods accumulate fastest.** Catalog source
   pods complete and pile up (36+ in a typical week). These are safe
   to delete.
 - **Journal vacuum frees archived journals only.** Active journal
   files are not vacuumed — the reclaim depends on how many archived
-  segments exist. Typical savings: 0.5–1.5 GB.
+  segments exist. Typical savings: 0.5–1.5 GB. The dry-run estimate
+  uses apparent file sizes; `journalctl --disk-usage` reports
+  allocated size, so the two differ slightly.
 - **SSH port 2222** is the CRC VM's SSH port forwarded to localhost.
   If it's not listening, the VM may not be fully booted or the port
   forward may have failed — check `ss -tlnp | grep 2222`.
@@ -278,9 +340,12 @@ The script:
 |:--:|-----------|---------------|
 | S1 | Start CRC cluster using `crcstart` wrapper | `crc status` shows Running after `crcstart` |
 | S2 | Stop CRC cluster using `crcstop` wrapper | `crc status` shows Stopped after `crcstop` |
-| S3 | Clean up VM disk space (images, logs, pods) | `scripts/crc-cleanup.sh` runs, reports before/after |
-| S4 | Dry-run cleanup without changes | `scripts/crc-cleanup.sh --dry-run` exits 0 with preview |
-| S5 | Detect CRC VM not running before cleanup | `scripts/crc-cleanup.sh` exits 1 when VM stopped |
+| S3 | Clean up selected targets and report real results | Apply prints per-step counts, `/sysroot` before/after, `APPLY_RESULT` |
+| S4 | Dry-run measures every target without changes | `--dry-run` prints per-target lines and `DRY_RUN_RESULT=PENDING\|CONVERGED`, exit 0 |
+| S5 | Detect CRC VM not running before cleanup | Exit 1, "not running" |
+| S6 | Unknown arguments and targets never run cleanup | Exit 2, "No changes made." |
+| S7 | Refuse pod actions on a cluster other than CRC | Exit 1, "Refusing to run" |
+| S8 | Failed pods are deleted only when selected | Default targets list excludes `failed` |
 
 ## Tests
 
@@ -288,9 +353,12 @@ The script:
 |:----:|:----:|---------|----------------|
 | T1 | S1 | `crcstart && crc status` | CRC VM: Running |
 | T2 | S2 | `crcstop && crc status` | CRC VM: Stopped |
-| T3 | S3 | `bash scripts/crc-cleanup.sh` | Before/after disk usage printed, "Cleanup complete" |
-| T4 | S4 | `bash scripts/crc-cleanup.sh --dry-run` | Exit 0, "DRY RUN" in output, no changes made |
-| T5 | S5 | Stop CRC, then `bash scripts/crc-cleanup.sh` | Exit 1, "not running" error message |
+| T3 | S3 | `bash scripts/crc-cleanup.sh --targets journal` (with approval) | `Journal freed:` line, `/sysroot` before/after, `APPLY_RESULT=OK` |
+| T4 | S4 | `bash scripts/crc-cleanup.sh --dry-run --targets all` | Exit 0, five per-target lines, `DRY_RUN_RESULT=PENDING` or `CONVERGED` |
+| T5 | S5 | Stop CRC, then `bash scripts/crc-cleanup.sh --dry-run` | Exit 1, "not running" error message |
+| T6 | S6 | `bash scripts/crc-cleanup.sh --dryrun`; `-n`; `--targets bogus` | Exit 2 each, "No changes made." |
+| T7 | S7 | `KUBECONFIG=<kubeconfig for another server> bash scripts/crc-cleanup.sh --dry-run` | Exit 1, "Refusing to run" |
+| T8 | S8 | `bash scripts/crc-cleanup.sh --dry-run` | `Targets: images,journal,apilogs,succeeded`; `[skipped] failed:` |
 
 ## Verification
 
@@ -299,8 +367,9 @@ The script:
 - [ ] `crcstop` is used instead of `crc stop`
 - [ ] No lingering CRC processes after `crcstop` completes
 - [ ] `crc status` reports correct state after start/stop
-- [ ] `crc-cleanup.sh` runs and reports disk space reclaimed
-- [ ] `crc-cleanup.sh --dry-run` previews without making changes
+- [ ] Cleanup ran `--dry-run` first and the signal was read
+- [ ] The user approved each applied target by name
+- [ ] Apply reported `/sysroot` before/after and `APPLY_RESULT`
 
 ## Changelog
 

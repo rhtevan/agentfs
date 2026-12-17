@@ -2,6 +2,20 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-17 11:12
+- crc-ctl 3.0.0: Gotchas (/sysroot, GiB, oc guard, failed pods), Specification S3–S8, Tests T3–T8, Verification (skills/crc-ctl/SKILL.md)
+- crc-ctl 3.0.0: Quick Reference cleanup rows (skills/crc-ctl/SKILL.md)
+
+## 2026-12-17 11:11
+- crc-ctl 3.0.0: cleanup section — --targets table, failed pods opt-in, script steps (skills/crc-ctl/SKILL.md)
+- crc-ctl 3.0.0: Step 3 dry-run → approval → apply; Output Contract; prerequisites (skills/crc-ctl/SKILL.md)
+
+## 2026-12-17 11:10
+- crc-ctl 3.0.0: shellcheck directive, GiB labels, row alignment (skills/crc-ctl/scripts/crc-cleanup.sh)
+
+## 2026-12-17 11:08
+- crc-ctl 3.0.0: crc-cleanup.sh dry-run contract, cluster guard, --targets, /sysroot accounting (skills/crc-ctl/scripts/crc-cleanup.sh)
+
 ## 2026-12-16 17:37
 - system-md-gen.sh re-pinned goose base template v1.61.0 -> v1.63.0 (installed) while regenerating system.md for template 7.16.x (skills/goose-agentfs-setup/artifacts/system.md.base.meta)
 
