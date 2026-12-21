@@ -3,6 +3,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-21 12:03 | v3.11.0 — crc-ols: key-sync-state.sh (read-only goose keyring vs OLS secret compare); crc-ols: rotate-key.sh --expires-at; --from-keyring in-sync = labels only (no rotate/reload), differs = rotate; crc-ols: list.sh counts down to crc-ols/expires-at; Sync line vs goose keyring for corp-models; crc-ols: tests/key-sync.test.sh (offline fake oc/keyring, 27 checks: sync helper, rotate-key, store-key OLS sync); crc-ols v3.11.0: goose keyring = source of truth for corp-models; --expires-at; key-sync-state.sh; S16-S18, T21-T23; 30-day wording fixed (key lasts 90d) |
 | 2026-12-14 13:53 | v3.10.4 — crc-ols v3.10.4: toolBudgetRatio 0.3 companion to 16384 cap (prompt budget 47616 -> 73216; avoid 413); 422 = 32000-char query limit |
 | 2026-12-14 12:15 | v3.10.3 — crc-ols v3.10.3: install.sh + Phase 3 heredoc set maxTokensForResponse 16384 on OLSConfig create |
 | 2026-12-14 12:13 | v3.10.2 — Add Tuning: maxTokensForResponse — unset cap sends max_tokens 4096 to Vertex; large Opus prompts return empty answers (0 output tokens, model_finished_without_tools). Recommend 16384 (safe range 16384–20000; hard limit <64000). Phase 3 pointer added. |

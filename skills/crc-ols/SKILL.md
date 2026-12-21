@@ -3,11 +3,11 @@ name: crc-ols
 description: >
   install ols, list ols providers, add ols provider,
   switch ols provider, switch ols model, remove ols provider,
-  rotate ols key, ols credential status
+  rotate ols key, ols credential status, ols key sync
 argument-hint: "install | list | add-provider | switch-provider PROVIDER MODEL | remove-provider PROVIDER | rotate-key PROVIDER"
 metadata:
   author: agentfs
-  version: "3.10.4"
+  version: "3.11.0"
   model-tier: T3
   tags: [openshift, crc, lightspeed, ols, llm, provider-management, credentials, rotation]
   related_skills: [gcp-vertex-models, goose-corp-provider, crc-ctl, skupper-model-provider]
@@ -38,8 +38,9 @@ Execute each step in order and verify before proceeding.
 | `add-provider` | Prose (agent-orchestrated) | Add a provider: create secret, patch OLSConfig, verify rollout |
 | `switch-provider` | `scripts/switch-provider.sh PROVIDER MODEL` | Switch active provider+model, wait for reconciliation, verify |
 | `remove-provider` | `scripts/remove-provider.sh PROVIDER [--delete-secret]` | Remove a provider (cannot remove the active one — switch first) |
-| `rotate ols key` | `scripts/rotate-key.sh corp-models [--from-keyring] [--create] [--dry-run]` | Rotate the Corp credential (the only provider on a rotation cycle): validate → write → reload → verify in-pod |
+| `rotate ols key` | `scripts/rotate-key.sh corp-models [--from-keyring] [--expires-at YYYY-MM-DD] [--create] [--dry-run]` | Sync the Corp credential from goose's keyring (the source of truth): same key → labels only, no reload; different key → validate → write → reload → verify in-pod. `--expires-at` records the real expiry |
 | `ols credential status` | `scripts/list.sh` | Credential age vs rotation policy + live in-pod auth probe per provider |
+| `ols key sync` | `scripts/key-sync-state.sh [--secret NAME] [--context C]` | Read-only: prints `same` / `different` / `locked` / `no-key` / `no-secret` / `error` for goose keyring vs the OLS secret. No key output, no unlock prompt |
 
 **Provider-Model relationship:** Each provider has one or more models.
 OLS requires both `defaultProvider` and `defaultModel` to be set
@@ -423,16 +424,30 @@ secret name, credential key, URL, and model from the CRD rather than taking
 them as arguments. `add-provider.sh --from-keyring` sequences this for you.
 
 > **`rotate-key.sh` is scoped to `corp-models`.**
-> It is the only OLS provider on a key-rotation cycle (30 days, issued by
-> Corp). Any other provider name exits 1 with guidance. This is deliberate:
+> It is the only OLS provider on a key-rotation cycle (Corp sets the expiry
+> date — the key issued 2026-11-19 expires 2027-02-17, 90 days). Any other provider name exits 1 with guidance. This is deliberate:
 > rotating a provider that is *not* on a cycle replaces a working credential
 > with a typed string.
 >
 > | Provider | Credential | Rotation |
 > |----------|-----------|----------|
-> | `corp-models` | bearer token, GNOME Keyring | ✅ 30-day cycle — this script |
+> | `corp-models` | bearer token, GNOME Keyring | ✅ expiry from the Corp portal (`--expires-at`) — this script |
 > | `google-anthropic` | GCP service-account JSON | ❌ re-issue in IAM, then `oc set data --from-file` |
 > | `skupper-model-*` | lab tokens | ❌ no cycle |
+>
+> **Goose's keyring is the source of truth (3.11.0).** OLS `corp-models`
+> always uses the same key as goose's `custom_corp` provider:
+>
+> | Path | What happens |
+> |------|--------------|
+> | `goose-corp-provider/scripts/store-key.sh [--expires-at D]` (user, terminal) | Stores the key for goose, then runs `rotate-key.sh corp-models --from-keyring` if CRC is up. CRC down → prints the command to run later |
+> | `rotate-key.sh corp-models --from-keyring` | `key-sync-state.sh` compares the keys. **Same:** only `--expires-at`/`--rotation-days` labels change; no key write, no `rotated-at` reset, no app-server restart. **Different:** full rotation, whatever the age |
+> | `list.sh` | `Sync:` line for `corp-models`; `Age:` counts down to `crc-ols/expires-at` when set |
+> | `crc status` | `ols_corp_key_sync: same / different` and the expiry reminder |
+>
+> `crc-ols/expires-at` (YYYY-MM-DD, from the Corp portal) beats the
+> `rotation-days` estimate everywhere. A rotation without `--expires-at`
+> **removes** the old date, because it belonged to the old key.
 >
 > `--force-unmanaged-provider` bypasses the name check for a genuinely new
 > bearer-token provider; `add-provider.sh` passes it when creating a secret
@@ -440,7 +455,7 @@ them as arguments. `add-provider.sh --from-keyring` sequences this for you.
 > cannot be bypassed.
 >
 > **Want a countdown on a credential this script will not rotate?** Use
-> `--stamp-only`, which sets `crc-ols/rotation-days` and nothing else —
+> `--stamp-only`, which sets `crc-ols/rotation-days` and/or `crc-ols/expires-at` and nothing else —
 > no credential write, no reload, allowed on any provider:
 >
 > ```bash
@@ -848,6 +863,8 @@ After completing any operation, verify through the OpenShift web console:
 | `rotate-key.sh` refuses a provider with `❌ does not use a bearer token` | The provider's credential is a structured secret (GCP service-account JSON for `google_vertex_anthropic`, API-key+URL pairs for `watsonx`), not a pasteable token. It is revoked and re-issued at the provider, and has no calendar expiry | Re-issue in GCP IAM, then `oc set data secret/<name> -n openshift-lightspeed --from-file=<key>=<new-key.json>`. Do not stamp `crc-ols/rotation-days` on it — there is no 30-day cycle to track |
 | A secret shows a rotation countdown nobody configured | Reading the `--rotation-days` *default* as if it were policy. Only `crc-ols/rotation-days` on the secret is policy | Unstamped secrets report `no rotation policy set` / `➖`. Stamp one only for credentials that genuinely rotate on a cycle |
 | Credential probe reports `✅ HTTP 200` for a key that is invalid | `GET /v1/models` is **unauthenticated** on many OpenAI-compatible endpoints. Verified against `models.corp.redhat.com/oai/v1` on 2026-11-16: a garbage bearer token returns **200** from `/models` and **401** from `/chat/completions` | Probe authentication with a real inference call: `POST {url}/chat/completions` with `max_tokens: 1`. `list.sh` and `rotate-key.sh` do this. Never infer credential validity from `/models` |
+| `rotate within 3d` for a key with weeks left | The `rotation-days` default (30) is an estimate; Corp keys now last 90 days (2026-11-19 → 2027-02-17) | Record the real date: `rotate-key.sh corp-models --from-keyring --expires-at YYYY-MM-DD` (labels only when the key is in sync). Do NOT re-rotate to clear the warning — that resets `rotated-at` and hides the real age |
+| OLS and goose use different corp keys | Key stored for goose while CRC was down, or rotated by hand | `list.sh` shows `Sync: ⚠️ differs`; `crc status` shows `ols_corp_key_sync: different`. Fix: `rotate-key.sh corp-models --from-keyring --dry-run`, then apply |
 
 ## Specification
 
@@ -868,6 +885,9 @@ After completing any operation, verify through the OpenShift web console:
 | S13 | Report credential age against the rotation policy and live auth state | `scripts/list.sh` → `=== Credential Health ===` with Age + Auth per provider |
 | S15 | Put any credential under a review countdown without touching it | `scripts/rotate-key.sh PROVIDER --stamp-only --rotation-days N` → only `crc-ols/rotation-days` changes; `rotated-at` and secret data untouched |
 | S14 | Confine rotation to the one provider that is on a rotation cycle | `scripts/rotate-key.sh` exits 1 for any provider other than `corp-models`; the provider-type guard still refuses non-bearer credentials even with `--force-unmanaged-provider` |
+| S16 | Keep OLS `corp-models` on goose's keyring key | `rotate-key.sh corp-models --from-keyring`: same key → labels only, no SETDATA/rollout; different → rotate even inside the window |
+| S17 | Track the real key expiry | `--expires-at YYYY-MM-DD` stamps `crc-ols/expires-at`; `list.sh` / `crc status` count down to it; rotation without it removes the stale date |
+| S18 | Report keyring/secret sync without exposing the key | `key-sync-state.sh` prints one word; `list.sh` `Sync:` line |
 
 ## Tests
 
@@ -893,6 +913,9 @@ After completing any operation, verify through the OpenShift web console:
 | T19 | S15 | `bash scripts/rotate-key.sh skupper-model-rhel --stamp-only --dry-run --context crc-admin` | Exit 2, `--stamp-only requires --rotation-days N` |
 | T20 | S15 | `bash scripts/rotate-key.sh skupper-model-rhel --stamp-only --rotation-days 90 --dry-run --context crc-admin` | Exit 0, only the `rotation-days` change listed, `credential NOT touched` |
 | T15 | S13 | `bash scripts/list.sh --context crc-admin` | `Credential Health` shows `Age:` and `Auth:` for every provider |
+| T21 | S16–S18 | `bash scripts/tests/key-sync.test.sh` | `=== 27 passed, 0 failed ===` (offline: fake oc, secret-tool, gdbus, curl) |
+| T22 | S16 | `bash scripts/rotate-key.sh corp-models --from-keyring --dry-run --context crc-admin` (in sync) | `Sync: … -> same`, `Changes: none (secret already holds the goose keyring key)`, `CONVERGED` |
+| T23 | S17 | `bash scripts/list.sh --context crc-admin` | `corp-models` `Age: ✅ expires 2027-02-17 — Nd left`, `Sync: ✅ same key as goose keyring` |
 
 ## Changelog
 

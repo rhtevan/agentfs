@@ -6,7 +6,7 @@ description: >
 argument-hint: "setup | rotate-key | status | list-models"
 metadata:
   author: agentfs
-  version: "1.2.1"
+  version: "1.3.0"
   model-tier: T2
   tags: [goose, corp, custom-provider, redhat, model-service]
   related_skills: [goose-maas-provider, goose-litellm-provider, goose-skupper-provider]
@@ -22,7 +22,8 @@ open-weight models (Granite, Qwen, DeepSeek, Nemotron, etc.) and
 proxies external models (Claude, Gemini) behind a unified
 OpenAI-compatible API with bearer-token authentication.
 
-API keys rotate every 30 days. This skill handles initial setup,
+API keys expire on the date shown in the Corp portal (the key issued
+2026-11-19 lasts 90 days, to 2027-02-17). This skill handles initial setup,
 key rotation, model discovery, and status checks. The API key is
 stored in GNOME Keyring via `goose configure` — it never enters a
 goose session or touches a file under version control.
@@ -31,7 +32,7 @@ goose session or touches a file under version control.
 
 | Property | Value |
 |----------|-------|
-| **Version** | 1.2.1 |
+| **Version** | 1.3.0 |
 | **Trigger** | `hey configure goose corp`, `hey rotate corp key`, `hey corp status` |
 | **Dependencies** | `goose`, `curl`, `jq`, `secret-tool`, `gdbus` (GNOME Keyring) |
 
@@ -45,6 +46,7 @@ goose session or touches a file under version control.
 | S4 | Validate API key against live endpoint | `scripts/test.sh` gets HTTP 200 on chat completion |
 | S5 | Rotate API key without entering goose session | `scripts/store-key.sh` (user-run) stores new key |
 | S6 | List currently configured models | `scripts/probe-models.sh` outputs model table |
+| S7 | Keep CRC OLS `corp-models` on the same key | `store-key.sh` runs crc-ols `rotate-key.sh corp-models --from-keyring` when CRC is up; exit 5 if that sync fails; crc-ols `tests/key-sync.test.sh` S1–S6 |
 
 ## Rules
 
@@ -153,22 +155,31 @@ provider.
 
 ## Operation: `rotate-key`
 
-API keys expire every 30 days. Rotation does not require a goose
-session.
+Keys expire on the date shown in the Corp portal. Rotation does not
+require a goose session. goose's keyring is the source of truth for the
+Corp key: `store-key.sh` also pushes the new key to CRC OpenShift
+Lightspeed (`corp-models`) so both always use the same key.
 
 ### Step 1 — Instruct User to Rotate
 
 **Agent action:** Instruct the user to run the following in a
 **separate terminal** (not in this goose session):
 
-    bash ~/.agents/skills/goose-corp-provider/scripts/store-key.sh
+    bash ~/.agents/skills/goose-corp-provider/scripts/store-key.sh --expires-at YYYY-MM-DD
 
-The script prompts for the new key, validates it against the
+`--expires-at` is the expiry shown in the Corp portal. The script prompts for the new key, validates it against the
 Corp endpoint, and stores it in GNOME Keyring. It is the only
 script in this skill that is interactive — it is designed to be
 run directly by the user, never by the agent.
 
+After storing, it syncs the key to CRC OLS (crc-ols `rotate-key.sh
+corp-models --from-keyring`), which restarts `lightspeed-app-server`
+when the key changed. CRC down → it prints the command to run later.
+`--no-ols-sync` skips the OLS step.
+
 **Gate condition:** User confirms the script exited successfully.
+Exit 5 = stored for goose, but the OLS sync failed — run the printed
+`rotate-key.sh` command (dry-run first) once the cause is fixed.
 
 ### Step 2 — Verify
 
@@ -249,7 +260,7 @@ All scripts output structured diagnostics:
 - `✅` prefix for success conditions
 - `❌` prefix for failure conditions
 - `⚠️` prefix for warnings
-- Exit codes follow the Error Contract (0/1/2/3)
+- Exit codes follow the Error Contract (0/1/2/3; `store-key.sh` adds 4 unreadable item, 5 OLS sync failed)
 
 ## Error Handling
 
@@ -268,6 +279,8 @@ All scripts output structured diagnostics:
 | `probe-models.sh` exit 1 "connection refused" | Not on VPN | Connect to Red Hat VPN |
 | `check-key.sh` exit 1 "not found in keyring" | Key not stored | Run `goose configure` → Corp |
 | `test.sh` exit 1 "HTTP 401" | Key expired or invalid | Run `store-key.sh` to rotate |
+| `store-key.sh` exit 5 | Key stored for goose, OLS sync failed (validation, rollout) | Run the printed `rotate-key.sh corp-models --from-keyring` (dry-run first) |
+| `ℹ️ CRC/OLS not reachable — OLS NOT synced` | CRC stopped when the key was stored | After `crcstart`: run the printed command; `crc status` shows `ols_corp_key_sync: different` until then |
 | `test.sh` exit 1 "HTTP 403" | Key lacks permissions | Get a new key from the Corp portal |
 | Corp not in `goose configure` menu | `custom_corp.json` missing | Re-run `setup.sh` |
 | "missing required key CUSTOM_CORP_API_KEY" | Key not stored, or keyring locked when the provider was built | Unlock GNOME Keyring / store key, then restart Goose |

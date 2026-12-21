@@ -95,14 +95,28 @@ EXTENDED
   # Cheap, read-only: annotations only. No in-pod exec, no network. The full
   # probe (incl. live auth) lives in crc-ols `ols credential status`.
   if oc get olsconfig cluster &>/dev/null; then
+    # The rotation-managed provider's secret name comes from the CRD, never a
+    # literal (a hardcoded 'corp-llmcreds' never matched 'corp-models-llmcreds',
+    # so the wrong action line was printed).
+    CORP_SECRET=$(oc get olsconfig cluster \
+      -o jsonpath='{.spec.llm.providers[?(@.name=="corp-models")].credentialsSecretRef.name}' 2>/dev/null || true)
     OLS_WARN=$(oc get secret -n openshift-lightspeed -o json 2>/dev/null | python3 -c "
 import json,sys
-from datetime import datetime,timezone
+from datetime import datetime,timezone,date
 try: items=json.load(sys.stdin).get('items',[])
 except Exception: sys.exit(0)
 now=datetime.now(timezone.utc)
 for it in items:
     m=it.get('metadata',{}); a=m.get('annotations') or {}
+    # crc-ols/expires-at is the real key expiry (from the Corp portal) and
+    # wins over the rotation-days estimate.
+    e=a.get('crc-ols/expires-at')
+    if e:
+        try: left=(date.fromisoformat(e)-date.today()).days
+        except Exception: continue
+        if left < 0:    print(f\"{m['name']}: EXPIRED {e} ({-left}d ago)\")
+        elif left <= 7: print(f\"{m['name']}: expires in {left}d ({e})\")
+        continue
     d=a.get('crc-ols/rotation-days')
     if not d: continue
     # Fall back to creationTimestamp when the secret carries a policy
@@ -122,16 +136,58 @@ for it in items:
     if [[ -n "$OLS_WARN" ]]; then
       echo "ols_credential_rotation_due: |"
       echo "$OLS_WARN" | sed 's/^/  /'
-      # corp-llmcreds is the only secret rotate-key.sh will act on; any
+      # The corp secret is the only one rotate-key.sh will act on; any
       # other secret listed here is on a review interval, not a
       # rotation cycle, and must be handled at its own provider.
-      if echo "$OLS_WARN" | grep -q '^corp-llmcreds:'; then
-        echo "  action: bash ~/.agents/skills/crc-ols/scripts/rotate-key.sh corp-models --from-keyring"
+      if [[ -n "$CORP_SECRET" ]] && echo "$OLS_WARN" | grep -q "^${CORP_SECRET}:"; then
+        echo "  action: get a new key from the Corp portal, then run (in a terminal):"
+        echo "          bash ~/.agents/skills/goose-corp-provider/scripts/store-key.sh --expires-at YYYY-MM-DD"
+        echo "          (stores it for goose and syncs it to OLS)"
       else
         echo "  action: review at the credential's own provider — rotate-key.sh only manages corp-models"
       fi
     else
       echo "ols_credential_rotation_due: none"
+    fi
+
+    # --- OLS corp key expiry: always shown, not only inside the 7-day window ---
+    if [[ -n "$CORP_SECRET" ]]; then
+      CORP_EXP=$(oc get secret "$CORP_SECRET" -n openshift-lightspeed -o json 2>/dev/null | python3 -c "
+import json,sys
+from datetime import date,datetime,timedelta
+try: m=json.load(sys.stdin)['metadata']
+except Exception: print('unknown (secret not readable)'); sys.exit(0)
+a=m.get('annotations') or {}
+e=a.get('crc-ols/expires-at')
+if e:
+    try: left=(date.fromisoformat(e)-date.today()).days
+    except Exception: print(f'invalid date {e!r}'); sys.exit(0)
+    print(f'{e} ({left}d left)' if left >= 0 else f'{e} (EXPIRED {-left}d ago)')
+    sys.exit(0)
+d=a.get('crc-ols/rotation-days'); r=a.get('crc-ols/rotated-at') or m.get('creationTimestamp')
+if d and r:
+    t=(datetime.fromisoformat(r.replace('Z','+00:00'))+timedelta(days=int(d))).date()
+    print(f'not recorded (estimate {t} from rotation-days {d})')
+else:
+    print('not recorded')
+" 2>/dev/null)
+      echo "ols_corp_key_expires: ${CORP_EXP:-unknown}"
+      if [[ "$CORP_EXP" == "not recorded"* ]]; then
+        echo "  action: bash ~/.agents/skills/crc-ols/scripts/rotate-key.sh corp-models --stamp-only --expires-at YYYY-MM-DD"
+      fi
+    fi
+
+    # --- OLS corp key vs goose keyring (goose is the source of truth) ---
+    SYNC_HELPER="$HOME/.agents/skills/crc-ols/scripts/key-sync-state.sh"
+    if [[ -n "$CORP_SECRET" && -f "$SYNC_HELPER" ]]; then
+      SYNC=$(bash "$SYNC_HELPER" --secret "$CORP_SECRET" 2>/dev/null || echo error)
+      case "$SYNC" in
+        same)      echo "ols_corp_key_sync: same" ;;
+        different) echo "ols_corp_key_sync: different"
+                   echo "  action: bash ~/.agents/skills/crc-ols/scripts/rotate-key.sh corp-models --from-keyring --dry-run" ;;
+        locked)    echo "ols_corp_key_sync: not checked (keyring locked)" ;;
+        *)         echo "ols_corp_key_sync: not checked ($SYNC)" ;;
+      esac
     fi
   fi
 else

@@ -5,10 +5,22 @@
 # Run directly from a terminal, NOT through a goose session.
 #
 # Usage: bash store-key.sh [--validate] [--key KEY] [--model MODEL_ID]
+#                          [--expires-at YYYY-MM-DD] [--no-ols-sync]
 #   --validate     test the key against the Corp endpoint before storing
 #   --key KEY      provide key as argument (for automation; prefer stdin for humans)
 #   --model ID     model to validate against. Default: goose's configured
 #                  custom_corp model, else the first chat model served.
+#   --expires-at D key expiry shown in the Corp portal; passed to the OLS sync,
+#                  which records it on the cluster secret (crc-ols/expires-at)
+#   --no-ols-sync  store for goose only; do not push the key to CRC OLS
+#
+# OLS sync (1.3.0): goose's keyring is the source of truth for the Corp key.
+# After a successful store, if CRC is reachable and OLS has a 'corp-models'
+# provider, this runs crc-ols rotate-key.sh corp-models --from-keyring, which
+# rotates the OLS secret and restarts lightspeed-app-server (an in-flight OLS
+# chat is cancelled). Same key already there -> labels only, no restart.
+# CRC down -> a reminder; crc status reports ols_corp_key_sync: different.
+# Context: $CRC_OC_CONTEXT, else crc-admin if it exists, else current.
 #
 # Without --key, prompts interactively for the key (no echo).
 #
@@ -16,7 +28,8 @@
 # treats a failed read as {} (that erased every other goose key); re-reads the
 # map right before writing and verifies afterwards that every previous key
 # survived. The key goes to curl via a 0600 header file and to jq via env.
-# Exit codes: 0 stored · 1 validation/store failed · 2 usage · 3 keyring locked · 4 item unreadable
+# Exit codes: 0 stored (and OLS synced or skipped) · 1 validation/store failed · 2 usage
+#             3 keyring locked · 4 item unreadable · 5 stored for goose, OLS sync FAILED
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,6 +40,8 @@ ENV_VAR="CUSTOM_CORP_API_KEY"
 VALIDATE=true
 KEY=""
 MODEL=""
+EXPIRES_AT=""
+OLS_SYNC=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -34,9 +49,19 @@ while [[ $# -gt 0 ]]; do
     --no-validate) VALIDATE=false; shift ;;
     --key) KEY="$2"; shift 2 ;;
     --model) MODEL="${2:?--model needs a value}"; shift 2 ;;
-    *) echo "Usage: store-key.sh [--validate] [--no-validate] [--key KEY] [--model MODEL_ID]" >&2; exit 2 ;;
+    --expires-at) EXPIRES_AT="${2:?--expires-at needs YYYY-MM-DD}"; shift 2 ;;
+    --no-ols-sync) OLS_SYNC=false; shift ;;
+    *) echo "Usage: store-key.sh [--validate] [--no-validate] [--key KEY] [--model MODEL_ID] [--expires-at YYYY-MM-DD] [--no-ols-sync]" >&2; exit 2 ;;
   esac
 done
+
+# Check the date BEFORE prompting for the key
+if [[ -n "$EXPIRES_AT" ]]; then
+  if ! [[ "$EXPIRES_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+     || ! python3 -c 'import datetime,sys; datetime.date.fromisoformat(sys.argv[1])' "$EXPIRES_AT" 2>/dev/null; then
+    echo "❌ --expires-at must be a real date, YYYY-MM-DD (got '$EXPIRES_AT')" >&2; exit 2
+  fi
+fi
 
 if ! command -v secret-tool &>/dev/null; then
   echo "❌ secret-tool not found. Install: sudo dnf install -y libsecret"
@@ -171,3 +196,38 @@ fi
 unset KEY MERGED
 echo "✅ $ENV_VAR stored in GNOME Keyring. Goose item now holds $(jq 'length' <<<"$AFTER") key(s): $(jq -r 'keys | join(", ")' <<<"$AFTER")"
 echo "   Restart Goose Desktop if it is open (goose caches secrets per process)."
+
+# ── OLS sync: keep the CRC OLS corp-models secret on the same key ───
+ROTATE="$HOME/.agents/skills/crc-ols/scripts/rotate-key.sh"
+EXP_ARG=(); [[ -n "$EXPIRES_AT" ]] && EXP_ARG=(--expires-at "$EXPIRES_AT")
+HINT="bash $ROTATE corp-models --from-keyring ${EXP_ARG[*]} --context <ctx>"
+if ! $OLS_SYNC; then
+  echo "ℹ️  OLS sync skipped (--no-ols-sync). To sync later: $HINT"
+  exit 0
+fi
+if [[ ! -f "$ROTATE" ]] || ! command -v oc &>/dev/null; then
+  echo "ℹ️  OLS sync skipped (crc-ols skill or oc not installed)."
+  exit 0
+fi
+CTX="${CRC_OC_CONTEXT:-}"
+if [[ -z "$CTX" ]] && oc config get-contexts crc-admin &>/dev/null; then CTX="crc-admin"; fi
+OC_CTX=(); [[ -n "$CTX" ]] && OC_CTX=(--context "$CTX")
+if ! oc "${OC_CTX[@]}" get olsconfig cluster --request-timeout=10s &>/dev/null; then
+  echo "ℹ️  CRC/OLS not reachable — OLS NOT synced. When CRC is up, run:"
+  echo "   ${HINT/<ctx>/${CTX:-<ctx>}}"
+  exit 0
+fi
+if ! oc "${OC_CTX[@]}" get olsconfig cluster -o jsonpath='{.spec.llm.providers[*].name}' 2>/dev/null \
+     | tr ' ' '\n' | grep -qx corp-models; then
+  echo "ℹ️  OLS has no 'corp-models' provider — nothing to sync."
+  exit 0
+fi
+echo ""
+echo "Syncing the key to CRC OLS (corp-models, context ${CTX:-current})..."
+if bash "$ROTATE" corp-models --from-keyring "${EXP_ARG[@]}" "${OC_CTX[@]}"; then
+  echo "✅ OLS corp-models uses the same key as goose."
+else
+  echo "❌ OLS sync failed — the key IS stored for goose. Re-run when fixed:"
+  echo "   ${HINT/<ctx>/${CTX:-<ctx>}}"
+  exit 5
+fi

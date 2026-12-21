@@ -2,6 +2,35 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-21 12:23
+- crc-status v2.4.1: ols_corp_key_expires field, S6 (skills/crc-status/SKILL.md)
+
+## 2026-12-21 12:22
+- crc-status: ols_corp_key_expires always shows the corp key expiry (date + days left, or estimate + action) (skills/crc-status/scripts/check-status.sh)
+
+## 2026-12-21 12:04
+- crc-status v2.4.0: expires-at reminder, ols_corp_key_sync, S5; version table synced (was 2.1.0) (skills/crc-status/SKILL.md)
+- goose-corp-provider v1.3.0: store-key.sh syncs to CRC OLS, --expires-at, --no-ols-sync, exit 5; S7; 30-day wording fixed (skills/goose-corp-provider/SKILL.md)
+
+## 2026-12-21 12:03
+- crc-ols v3.11.0: goose keyring = source of truth for corp-models; --expires-at; key-sync-state.sh; S16-S18, T21-T23; 30-day wording fixed (key lasts 90d) (skills/crc-ols/SKILL.md)
+
+## 2026-12-21 12:02
+- crc-ols: tests/key-sync.test.sh (offline fake oc/keyring, 27 checks: sync helper, rotate-key, store-key OLS sync) (skills/crc-ols/scripts/tests/key-sync.test.sh)
+
+## 2026-12-21 12:00
+- goose-corp-provider: store-key.sh syncs the key to CRC OLS (rotate-key.sh --from-keyring), --expires-at, --no-ols-sync, exit 5 (skills/goose-corp-provider/scripts/store-key.sh)
+- crc-status: OLS reminder prefers crc-ols/expires-at; ols_corp_key_sync vs goose keyring; corp secret name from CRD (fixes corp-llmcreds mismatch) (skills/crc-status/scripts/check-status.sh)
+
+## 2026-12-21 11:59
+- crc-ols: list.sh counts down to crc-ols/expires-at; Sync line vs goose keyring for corp-models (skills/crc-ols/scripts/list.sh)
+
+## 2026-12-21 11:58
+- crc-ols: rotate-key.sh --expires-at; --from-keyring in-sync = labels only (no rotate/reload), differs = rotate (skills/crc-ols/scripts/rotate-key.sh)
+
+## 2026-12-21 11:56
+- crc-ols: key-sync-state.sh (read-only goose keyring vs OLS secret compare) (skills/crc-ols/scripts/key-sync-state.sh)
+
 ## 2026-12-21 11:29
 - crc-acm-config v1.2.0 SKILL.md: addon CSR-cap deadlock workflow, S8/S9, rule, gotcha, troubleshooting row, T7/T8; version table synced (was 1.0.0) (skills/crc-acm-config/SKILL.md)
 

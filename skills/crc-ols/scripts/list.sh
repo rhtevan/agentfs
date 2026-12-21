@@ -7,7 +7,7 @@ set -euo pipefail
 # Trace instrumentation
 # shellcheck source=~/.agents/scripts/trace-lib.sh
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-ols" "3.4.0" 2>/dev/null || true
+trace_init "crc-ols" "3.11.0" 2>/dev/null || true
 
 OC_CONTEXT=""
 while [[ $# -gt 0 ]]; do
@@ -42,12 +42,15 @@ echo ""
 
 # === Credential health ===
 # Two independent checks per provider:
-#   Age  — crc-ols/rotated-at (+ rotation-days), else creationTimestamp.
+#   Age  — crc-ols/expires-at (real key expiry) when set; else
+#          crc-ols/rotated-at (+ rotation-days), else creationTimestamp.
 #          A self-reported stamp: only accurate if every rotation went
 #          through rotate-key.sh. Treat as an early warning, not truth.
 #   Auth — probe the provider endpoint from inside the app-server pod,
 #          using the mounted key. This exercises the exact credential,
 #          network path and CA trust OLS itself uses. This is the truth.
+#   Sync — corp-models only: is the secret the same key as goose's GNOME
+#          Keyring (key-sync-state.sh, constant-time compare, no key output)?
 # OLS reports overallStatus Ready even when a provider key is dead, so
 # without this an expired credential is invisible.
 echo ""
@@ -78,18 +81,25 @@ while IFS=$'\t' read -r PNAME SECRET CKEY PURL PMODEL; do
 import json,sys
 from datetime import datetime,timezone
 try: m=json.load(sys.stdin)['metadata']
-except Exception: print('MISSING -1 -1'); raise SystemExit
+except Exception: print('MISSING -1 -1 - -'); raise SystemExit
 a=m.get('annotations') or {}
 ref=a.get('crc-ols/rotated-at') or m['creationTimestamp']
 src='rotated' if a.get('crc-ols/rotated-at') else 'created'
 limit=int(a.get('crc-ols/rotation-days') or 0)
 age=int((datetime.now(timezone.utc)-datetime.fromisoformat(ref.replace('Z','+00:00'))).total_seconds()//86400)
-print(f'{src} {age} {limit}')
-" 2>/dev/null || echo "MISSING -1 -1")
-  read -r ASRC AGE LIMIT <<< "$META"
+exp=a.get('crc-ols/expires-at') or '-'
+try: eleft=(datetime.fromisoformat(exp).date()-datetime.now().date()).days if exp!='-' else '-'
+except Exception: exp,eleft='-','-'
+print(f'{src} {age} {limit} {exp} {eleft}')
+" 2>/dev/null || echo "MISSING -1 -1 - -")
+  read -r ASRC AGE LIMIT EXP ELEFT <<< "$META"
 
   if [[ "$ASRC" == "MISSING" ]]; then
     AGE_TXT="❌ secret $SECRET not found"
+  elif [[ "$EXP" != "-" ]]; then
+    if   [[ $ELEFT -lt 0 ]]; then AGE_TXT="❌ EXPIRED $EXP ($(( -ELEFT ))d ago; key ${AGE}d old)"
+    elif [[ $ELEFT -le 7 ]]; then AGE_TXT="⚠️  expires $EXP — rotate within ${ELEFT}d (key ${AGE}d old)"
+    else                          AGE_TXT="✅ expires $EXP — ${ELEFT}d left (key ${AGE}d old)"; fi
   elif [[ "$LIMIT" -gt 0 ]]; then
     LEFT=$(( LIMIT - AGE ))
     if   [[ $LEFT -lt 0 ]]; then AGE_TXT="❌ ${AGE}d old — OVERDUE by $(( -LEFT ))d"
@@ -133,9 +143,24 @@ print(f'{src} {age} {limit}')
     fi
   fi
 
+  # --- sync with goose's keyring (the rotation-managed provider only) ---
+  SYNC_TXT=""
+  if [[ "$PNAME" == "corp-models" ]]; then
+    # shellcheck disable=SC2086
+    case "$(bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/key-sync-state.sh" \
+              --secret "$SECRET" --key "$CKEY" ${OC_CONTEXT:+--context "${OC_CONTEXT#--context }"} 2>/dev/null)" in
+      same)      SYNC_TXT="✅ same key as goose keyring" ;;
+      different) SYNC_TXT="⚠️  differs from goose keyring — run: rotate-key.sh corp-models --from-keyring" ;;
+      locked)    SYNC_TXT="➖ keyring locked — not checked" ;;
+      no-key)    SYNC_TXT="➖ no CUSTOM_CORP_API_KEY in goose keyring" ;;
+      *)         SYNC_TXT="➖ not checked" ;;
+    esac
+  fi
+
   echo "  $PNAME ($SECRET)"
   echo "    Age:  $AGE_TXT"
   echo "    Auth: $AUTH_TXT"
+  if [[ -n "$SYNC_TXT" ]]; then echo "    Sync: $SYNC_TXT"; fi
 done <<< "$PROV_JSON"
 
 # === Skupper provider liveness check ===

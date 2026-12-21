@@ -12,12 +12,23 @@
 #   --from-keyring      Read the key from GNOME Keyring (service goose) instead
 #                       of prompting. Only the single key named by the provider's
 #                       keyring entry is read — never the whole blob.
+#                       goose's keyring is the source of truth: if the secret
+#                       already holds the same key (key-sync-state.sh), nothing
+#                       is rotated and nothing reloads — only the --expires-at /
+#                       --rotation-days labels are updated. If it differs, the
+#                       key is rotated whatever the age.
 #   --create            Allow creating the secret if it does not exist yet.
 #                       Without it, a missing secret is an error.
 #   --dry-run           Report current state and what would change. Writes nothing.
 #   --rotation-days N   Expected rotation interval, stamped on the secret (default 30).
-#   --stamp-only        Set crc-ols/rotation-days ONLY. Writes no credential,
-#                       no reload. Requires --rotation-days N. Works on any
+#                       Fallback only: --expires-at wins when both are set.
+#   --expires-at DATE   Real key expiry (YYYY-MM-DD, from the Corp portal), stamped
+#                       as crc-ols/expires-at. list.sh and crc status count down to
+#                       it. A rotation without it REMOVES the old date (it belonged
+#                       to the old key).
+#   --stamp-only        Set crc-ols/rotation-days and/or crc-ols/expires-at ONLY.
+#                       Writes no credential, no reload. Requires --rotation-days N
+#                       and/or --expires-at DATE. Works on any
 #                       provider. Leaves crc-ols/rotated-at untouched so the
 #                       reported age stays truthful.
 #   --force-unmanaged-provider
@@ -34,11 +45,12 @@
 # Annotations written (convention owned by this skill):
 #   crc-ols/rotated-at     RFC3339 timestamp of the rotation
 #   crc-ols/rotation-days  expected interval, used by list.sh to warn
+#   crc-ols/expires-at     real key expiry (YYYY-MM-DD); preferred over rotation-days
 set -euo pipefail
 
 # shellcheck source=~/.agents/scripts/trace-lib.sh
 source "${HOME}/.agents/scripts/trace-lib.sh" 2>/dev/null || true
-trace_init "crc-ols" "3.5.0" 2>/dev/null || true
+trace_init "crc-ols" "3.11.0" 2>/dev/null || true
 
 PROVIDER=""
 FROM_KEYRING=false
@@ -51,9 +63,11 @@ KEYRING_FIELD="CUSTOM_CORP_API_KEY"
 FORCE_OTHER=false
 STAMP_ONLY=false
 ROTATION_DAYS_SET=false
+EXPIRES_AT=""
 
 # Rotation is a maintenance activity scoped to the Corp provider, whose
-# key the issuer cycles every 30 days. No other OLS provider on this
+# key the issuer expires on a date shown in the Corp portal (the key issued
+# 2026-11-19 expires 2027-02-17, i.e. 90 days; pass --expires-at). No other OLS provider on this
 # cluster is on a rotation cycle: google-anthropic is a GCP
 # service-account key (re-issued in IAM), and the skupper providers are
 # lab tokens. Pointing this script at them is operator error, not a
@@ -67,10 +81,11 @@ while [[ $# -gt 0 ]]; do
     --dry-run)        DRY_RUN=true; shift ;;
     --rotation-days)  ROTATION_DAYS="${2:?}"; ROTATION_DAYS_SET=true; shift 2 ;;
     --stamp-only)     STAMP_ONLY=true; shift ;;
+    --expires-at)     EXPIRES_AT="${2:?}"; shift 2 ;;
     --context)        OC_CONTEXT="--context $2"; shift 2 ;;
     --keyring-field)  KEYRING_FIELD="${2:?}"; shift 2 ;;
     --force-unmanaged-provider) FORCE_OTHER=true; shift ;;
-    -h|--help)        sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)        sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*)               echo "❌ Unknown option: $1" >&2; exit 2 ;;
     *)                PROVIDER="$1"; shift ;;
   esac
@@ -78,13 +93,22 @@ done
 
 [[ -n "$PROVIDER" ]] || { echo "❌ PROVIDER is required. Usage: rotate-key.sh $MANAGED_PROVIDER [flags]" >&2; exit 2; }
 
+if [[ -n "$EXPIRES_AT" ]]; then
+  if ! [[ "$EXPIRES_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+     || ! python3 -c 'import datetime,sys; datetime.date.fromisoformat(sys.argv[1])' "$EXPIRES_AT" 2>/dev/null; then
+    echo "❌ --expires-at must be a real date, YYYY-MM-DD (got '$EXPIRES_AT')" >&2; exit 2
+  fi
+fi
+
 # --stamp-only sets the rotation-policy annotation and nothing else. It
 # never reads a key, never writes secret data, and never reloads the
 # deployment, so it is safe on any provider and is exempt from the
 # scope gate below. It is the supported way to put a non-corp
 # credential under the countdown without touching the credential.
 if $STAMP_ONLY; then
-  $ROTATION_DAYS_SET || { echo "❌ --stamp-only requires --rotation-days N" >&2; exit 2; }
+  if ! $ROTATION_DAYS_SET && [[ -z "$EXPIRES_AT" ]]; then
+    echo "❌ --stamp-only requires --rotation-days N and/or --expires-at YYYY-MM-DD" >&2; exit 2
+  fi
   $FROM_KEYRING && { echo "❌ --stamp-only cannot be combined with --from-keyring" >&2; exit 2; }
   $ALLOW_CREATE  && { echo "❌ --stamp-only cannot be combined with --create" >&2; exit 2; }
 fi
@@ -95,7 +119,7 @@ fi
 if [[ "$PROVIDER" != "$MANAGED_PROVIDER" ]] && ! $FORCE_OTHER && ! $STAMP_ONLY; then
   echo "❌ '$PROVIDER' is not the rotation-managed provider." >&2
   echo "" >&2
-  echo "   Only '$MANAGED_PROVIDER' is on a key-rotation cycle (30 days)." >&2
+  echo "   Only '$MANAGED_PROVIDER' is on a key-rotation cycle (Corp sets the expiry date)." >&2
   echo "   The other OLS providers are not:" >&2
   echo "     google-anthropic       GCP service-account key — re-issue in IAM" >&2
   echo "     skupper-model-*        lab tokens — no rotation cycle" >&2
@@ -189,19 +213,21 @@ esac
 trace_step 2 "inspect-secret" 0 "$SECRET_NAME" 2>/dev/null || true
 
 SECRET_EXISTS=true
+ROTATED="-"; RDAYS="-"; EXPIRES_CUR="-"; EXP_LEFT=""; LEFT=""
 # shellcheck disable=SC2086
 oc $OC_CONTEXT get secret "$SECRET_NAME" -n "$NS" &>/dev/null || SECRET_EXISTS=false
 
 if $SECRET_EXISTS; then
   # shellcheck disable=SC2086
-  read -r CREATED ROTATED RDAYS < <(oc $OC_CONTEXT get secret "$SECRET_NAME" -n "$NS" -o json \
+  read -r CREATED ROTATED RDAYS EXPIRES_CUR < <(oc $OC_CONTEXT get secret "$SECRET_NAME" -n "$NS" -o json \
     | python3 -c "
 import json,sys
 m=json.load(sys.stdin)['metadata']
 a=m.get('annotations') or {}
 print(m['creationTimestamp'],
       a.get('crc-ols/rotated-at','-'),
-      a.get('crc-ols/rotation-days','-'))
+      a.get('crc-ols/rotation-days','-'),
+      a.get('crc-ols/expires-at','-'))
 ")
   REF="${ROTATED}"; SRC="rotated-at"
   if [[ "$REF" == "-" ]]; then REF="$CREATED"; SRC="creationTimestamp (never rotated by this skill)"; fi
@@ -222,6 +248,10 @@ print(int((datetime.now(timezone.utc)-t).total_seconds()//86400))
     LEFT=$(( LIMIT - AGE_DAYS ))
     echo "  Age:     ${AGE_DAYS}d (from $SRC), limit ${LIMIT}d, ${LEFT}d remaining"
   fi
+  if [[ "$EXPIRES_CUR" != "-" ]]; then
+    EXP_LEFT=$(python3 -c 'import datetime,sys; print((datetime.date.fromisoformat(sys.argv[1])-datetime.date.today()).days)' "$EXPIRES_CUR" 2>/dev/null || echo "")
+    echo "  Expires: $EXPIRES_CUR (${EXP_LEFT:-?}d left)"
+  fi
 else
   echo "  Age:     secret does not exist"
   if ! $ALLOW_CREATE; then
@@ -230,37 +260,64 @@ else
   fi
 fi
 
-# ── Step 3a: --stamp-only — annotate the policy and stop ────────────
-# Sets crc-ols/rotation-days ONLY. It deliberately does NOT set
-# crc-ols/rotated-at: the key is not being rotated, and stamping
+# ── Step 2b: goose keyring is the source of truth ───────────────────
+SYNC="n/a"
+if $FROM_KEYRING && $SECRET_EXISTS; then
+  SYNC=$(bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/key-sync-state.sh" \
+           --secret "$SECRET_NAME" --key "$CRED_KEY" --field "$KEYRING_FIELD" \
+           ${OC_CONTEXT:+--context "${OC_CONTEXT#--context }"} 2>/dev/null || echo error)
+  echo "  Sync:    goose keyring vs secret -> $SYNC"
+fi
+
+# Annotation-only changes shared by --stamp-only and the in-sync path.
+# rotated-at is never touched here: no key changed, so the age stays truthful.
+ANN=(); CHG=()
+if $ROTATION_DAYS_SET && [[ "$RDAYS" != "$ROTATION_DAYS" ]]; then
+  ANN+=("crc-ols/rotation-days=$ROTATION_DAYS")
+  CHG+=("secret/$SECRET_NAME crc-ols/rotation-days: ${RDAYS} -> ${ROTATION_DAYS}")
+fi
+if [[ -n "$EXPIRES_AT" && "$EXPIRES_CUR" != "$EXPIRES_AT" ]]; then
+  ANN+=("crc-ols/expires-at=$EXPIRES_AT")
+  CHG+=("secret/$SECRET_NAME crc-ols/expires-at: ${EXPIRES_CUR} -> ${EXPIRES_AT}")
+fi
+
+# ── Step 3a: metadata only (--stamp-only, or keyring already in sync) ─
+# --stamp-only sets the policy labels and stops. It deliberately does NOT
+# set crc-ols/rotated-at: the key is not being rotated, and stamping
 # rotated-at=now would reset the age of a credential that is in fact
 # months old, hiding exactly what the countdown exists to surface.
-# list.sh falls back to creationTimestamp when rotated-at is absent,
-# so the age stays truthful.
-if $STAMP_ONLY; then
+# The same holds when --from-keyring finds the secret already holds the
+# goose key: rewriting it and rolling the app-server would change nothing.
+if $STAMP_ONLY || [[ "$SYNC" == "same" ]]; then
   $SECRET_EXISTS || { echo "❌ Secret '$SECRET_NAME' does not exist — nothing to stamp." >&2
                       trace_end 1 2>/dev/null || true; exit 1; }
-  if [[ "$RDAYS" == "$ROTATION_DAYS" ]]; then
-    echo ""
-    echo "Changes: none (crc-ols/rotation-days already $ROTATION_DAYS)"
+  echo ""
+  if [[ ${#ANN[@]} -eq 0 ]]; then
+    if [[ "$SYNC" == "same" ]]; then
+      echo "Changes: none (secret already holds the goose keyring key)"
+    else
+      echo "Changes: none (labels already set)"
+    fi
     $DRY_RUN && echo "DRY_RUN_RESULT=CONVERGED"
     trace_end 0 2>/dev/null || true; exit 0
   fi
-  echo ""
-  echo "Changes:"
-  echo "  secret/$SECRET_NAME crc-ols/rotation-days: ${RDAYS} -> ${ROTATION_DAYS}"
-  echo "  (credential NOT touched; crc-ols/rotated-at left as '${ROTATED}')"
+  echo "Changes (metadata only):"
+  printf '  %s\n' "${CHG[@]}"
+  echo "  (credential NOT touched; crc-ols/rotated-at left as '${ROTATED}'; no reload)"
   if $DRY_RUN; then
     echo ""
     echo "DRY_RUN_RESULT=PENDING"
     trace_end 0 2>/dev/null || true; exit 0
   fi
   # shellcheck disable=SC2086
-  oc $OC_CONTEXT annotate secret "$SECRET_NAME" -n "$NS" --overwrite \
-    "crc-ols/rotation-days=$ROTATION_DAYS" >/dev/null
-  echo "  Stamped: crc-ols/rotation-days=$ROTATION_DAYS"
+  oc $OC_CONTEXT annotate secret "$SECRET_NAME" -n "$NS" --overwrite "${ANN[@]}" >/dev/null
+  echo "  Stamped: ${ANN[*]}"
   echo ""
-  echo "✅ Rotation policy set for $PROVIDER (age still measured from $SRC)"
+  if [[ "$SYNC" == "same" ]]; then
+    echo "✅ $PROVIDER already uses the goose keyring key — labels updated, no rotation, no reload"
+  else
+    echo "✅ Labels set for $PROVIDER (age still measured from $SRC)"
+  fi
   trace_end 0 2>/dev/null || true; exit 0
 fi
 
@@ -272,16 +329,32 @@ if $DRY_RUN; then
   # Dry-Run Gate would skip the apply while changes were still pending.
   # The secret exists and is inside its stamped rotation window => no
   # action. Anything else => report the changes and PENDING.
-  if $SECRET_EXISTS && [[ "$RDAYS" != "-" ]] && [[ "${LEFT:-0}" -gt 0 ]]; then
-    echo "Changes: none (secret exists, ${LEFT}d left of the ${RDAYS}d policy)"
+  # A keyring key that differs from the secret is always PENDING: goose's
+  # keyring is the source of truth, whatever the age.
+  WINDOW=""
+  if $SECRET_EXISTS && [[ "$SYNC" != "different" ]]; then
+    if [[ -n "$EXP_LEFT" ]]; then
+      if [[ "$EXP_LEFT" -gt 0 ]]; then WINDOW="${EXP_LEFT}d before it expires ($EXPIRES_CUR)"; fi
+    elif [[ "$RDAYS" != "-" && "${LEFT:-0}" -gt 0 ]]; then
+      WINDOW="${LEFT}d left of the ${RDAYS}d policy"
+    fi
+  fi
+  if [[ -n "$WINDOW" ]]; then
+    echo "Changes: none (secret exists, $WINDOW)"
     echo ""
     echo "DRY_RUN_RESULT=CONVERGED"
   else
     echo "Changes:"
     if $SECRET_EXISTS; then
+      [[ "$SYNC" == "different" ]] && echo "  (goose keyring holds a different key — syncing it to OLS)"
       echo "  secret/$SECRET_NAME data.$CRED_KEY: <rotated>"
       echo "  secret/$SECRET_NAME crc-ols/rotated-at: ${ROTATED} -> <now>"
       echo "  secret/$SECRET_NAME crc-ols/rotation-days: ${RDAYS} -> ${ROTATION_DAYS}"
+      if [[ -n "$EXPIRES_AT" ]]; then
+        echo "  secret/$SECRET_NAME crc-ols/expires-at: ${EXPIRES_CUR} -> ${EXPIRES_AT}"
+      elif [[ "$EXPIRES_CUR" != "-" ]]; then
+        echo "  secret/$SECRET_NAME crc-ols/expires-at: ${EXPIRES_CUR} -> <removed> (belonged to the old key)"
+      fi
     else
       echo "  secret/$SECRET_NAME: CREATE with key $CRED_KEY"
     fi
@@ -370,6 +443,16 @@ NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 oc $OC_CONTEXT annotate secret "$SECRET_NAME" -n "$NS" --overwrite \
   "crc-ols/rotated-at=$NOW" "crc-ols/rotation-days=$ROTATION_DAYS" >/dev/null
 echo "  Stamped: crc-ols/rotated-at=$NOW crc-ols/rotation-days=$ROTATION_DAYS"
+if [[ -n "$EXPIRES_AT" ]]; then
+  # shellcheck disable=SC2086
+  oc $OC_CONTEXT annotate secret "$SECRET_NAME" -n "$NS" --overwrite "crc-ols/expires-at=$EXPIRES_AT" >/dev/null
+  echo "  Stamped: crc-ols/expires-at=$EXPIRES_AT"
+elif [[ "$EXPIRES_CUR" != "-" ]]; then
+  # shellcheck disable=SC2086
+  oc $OC_CONTEXT annotate secret "$SECRET_NAME" -n "$NS" "crc-ols/expires-at-" >/dev/null
+  echo "  Removed: crc-ols/expires-at ($EXPIRES_CUR belonged to the previous key)"
+  echo "           Record the new date: rotate-key.sh $PROVIDER --stamp-only --expires-at YYYY-MM-DD"
+fi
 
 # ── Step 7: force OLS to reload, wait for Ready ─────────────────────
 trace_step 6 "force-reload" 0 "" 2>/dev/null || true

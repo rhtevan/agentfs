@@ -4,7 +4,7 @@ description: >
   crc status, check crc, crc health
 metadata:
   author: agentfs
-  version: "2.3.1"
+  version: "2.4.1"
   model-tier: T1
   tags: [openshift, crc, status, console]
 user-invocable: true
@@ -19,7 +19,7 @@ Read-only health check for an OpenShift Local (CRC) cluster.
 
 | Property | Value |
 |----------|-------|
-| **Version** | 2.1.0 |
+| **Version** | 2.4.1 |
 | **Pattern** | A — single script |
 | **Dependencies** | `scripts/check-status.sh` |
 
@@ -31,6 +31,8 @@ Read-only health check for an OpenShift Local (CRC) cluster.
 | S2 | Report status facts to user | Response contains crc_vm_state and cluster_running |
 | S3 | Stop when cluster is stopped | No steps attempted beyond status report |
 | S4 | Surface OLS credentials due for rotation | `check-status.sh` emits `ols_credential_rotation_due` when OLS is installed |
+| S5 | Detect an OLS corp key that differs from goose's keyring | `check-status.sh` emits `ols_corp_key_sync: same / different / not checked (…)` |
+| S6 | Always show the OLS corp key expiry date | `check-status.sh` emits `ols_corp_key_expires: <date> (Nd left)` |
 
 ## Rules
 
@@ -90,7 +92,9 @@ format.
 | `oc_cli_found` | running only | Whether `oc` CLI is available |
 | `credentials` | running only | Console credentials from `crc console --credentials` |
 | `banner_exists` | running only | `yes`, `no`, or `unknown` |
-| `ols_credential_rotation_due` | running only, OLS installed | `none`, or a list of secrets `OVERDUE by Nd` / `expires in Nd`. Read-only (annotations only); full probe is crc-ols `ols credential status` |
+| `ols_credential_rotation_due` | running only, OLS installed | `none`, or a list of secrets `EXPIRED <date>` / `OVERDUE by Nd` / `expires in Nd`. Uses `crc-ols/expires-at` (real expiry) when set, else `rotation-days`. Corp secret name read from the OLSConfig. Read-only (annotations only); full probe is crc-ols `ols credential status` |
+| `ols_corp_key_expires` | running only, OLS has `corp-models` | Always shown: `<YYYY-MM-DD> (Nd left)` / `(EXPIRED Nd ago)` from `crc-ols/expires-at`, or `not recorded (estimate <date> from rotation-days N)` + action `rotate-key.sh corp-models --stamp-only --expires-at YYYY-MM-DD` |
+| `ols_corp_key_sync` | running only, OLS has `corp-models` | `same`, `different` (+ action: `rotate-key.sh corp-models --from-keyring --dry-run`), or `not checked (locked/…)`. Via crc-ols `key-sync-state.sh`; no key output |
 | `banner_name` | running only | Console notification resource name (if banner exists) |
 
 ## Scope
