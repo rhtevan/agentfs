@@ -4,11 +4,11 @@
 
 | Skill | Tags | Description | Updated |
 |-------|------|-------------|---------|
+| [crc-acm-config](./crc-acm-config/SKILL.md) | openshift, crc, acm, mce, hypershift, search, placement | install acm crc, configure acm crc, acm crc status, acm infra placement, revert acm placement, fix acm addon csr | 2026-12-21 11:29 |
 | [crc-ctl](./crc-ctl/SKILL.md) | crc, openshift, openshift-local, cluster, operations, cleanup | start crc, stop crc, crc start, crc stop, clean crc, crc cleanup, crc disk cleanup | 2026-12-17 11:12 |
 | [agentfs-setup](./agentfs-setup/SKILL.md) | agentfs, setup, scaffolding, guardrails, sync | setup agentfs, sync agentfs, upgrade agentfs | 2026-12-16 17:31 |
 | [goose-agentfs-setup](./goose-agentfs-setup/SKILL.md) | goose, agentfs, configuration, compatibility, system-prompt | configure goose agentfs, goose context files, goose agentfs, sync goose agentfs, activate profile | 2026-12-16 17:15 |
 | [crc-gitops-pipelines-config](./crc-gitops-pipelines-config/SKILL.md) | openshift, crc, gitops, argocd, pipelines, tekton, console-plugin, placement | install gitops crc, install pipelines crc, gitops pipelines status, gitops pipelines infra placement, revert gitops pipelines placement | 2026-12-16 14:56 |
-| [crc-acm-config](./crc-acm-config/SKILL.md) | openshift, crc, acm, mce, hypershift, search, placement | install acm crc, configure acm crc, acm crc status, acm infra placement, revert acm placement | 2026-12-16 13:53 |
 | [crc-post-setup-config](./crc-post-setup-config/SKILL.md) | openshift, crc, monitoring, configuration, alerts, kubelet | crc post setup, configure crc monitoring, crc tune, crc max pods | 2026-12-16 12:13 |
 | [crc-cmd](./crc-cmd/SKILL.md) | openshift, crc, wrapper, shell | install crcstart, install crcstop, crc wrapper | 2026-12-16 12:12 |
 | [crc-nmstate-config](./crc-nmstate-config/SKILL.md) | openshift, crc, networking, nmstate, operator | install nmstate, configure nmstate, nmstate operator | 2026-12-15 20:27 |

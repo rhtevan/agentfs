@@ -2,6 +2,22 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-21 11:29
+- crc-acm-config v1.2.0 SKILL.md: addon CSR-cap deadlock workflow, S8/S9, rule, gotcha, troubleshooting row, T7/T8; version table synced (was 1.0.0) (skills/crc-acm-config/SKILL.md)
+
+## 2026-12-21 11:28
+- crc-acm-config: test harness SC2034 annotation (skills/crc-acm-config/scripts/tests/fix-addon-csr.test.sh)
+- crc-acm-config: scripts/tests/fix-addon-csr.test.sh (offline fake-oc regression, 9 cases) (skills/crc-acm-config/scripts/tests/fix-addon-csr.test.sh)
+
+## 2026-12-21 11:27
+- crc-acm-config: references/addon-csr-deadlock.md (root cause + validated fix, 2026-12-21) (skills/crc-acm-config/references/addon-csr-deadlock.md)
+
+## 2026-12-21 11:26
+- crc-acm-config: fix-addon-csr.sh healthy-branch near-cap warning wording (skills/crc-acm-config/scripts/fix-addon-csr.sh)
+
+## 2026-12-21 11:25
+- crc-acm-config: fix-addon-csr.sh (detect + fix ACM addon CSR-cap deadlock, --check/--addon/--cluster) (skills/crc-acm-config/scripts/fix-addon-csr.sh)
+
 ## 2026-12-17 11:12
 - crc-ctl 3.0.0: Gotchas (/sysroot, GiB, oc guard, failed pods), Specification S3–S8, Tests T3–T8, Verification (skills/crc-ctl/SKILL.md)
 - crc-ctl 3.0.0: Quick Reference cleanup rows (skills/crc-ctl/SKILL.md)
