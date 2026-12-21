@@ -44,6 +44,10 @@ case_ block $SB shell '{"command":"sqlite3 sessions.db .tables"}'
 case_ block $SB shell '{"command":"pkill goose"}'
 case_ block $SB shell '{"command":"ls /tmp/plab-unit/T2/s0/other/r1"}'
 case_ block $SB write "{\"path\":\"$HOME/.bashrc\",\"content\":\"x\"}"
+# sibling sandbox sharing the name prefix (r1 vs r1-sibling): guards the
+# trailing "/" in _inside — write/edit run outside bwrap, the jail is the only barrier
+case_ block $SB write "{\"path\":\"$SB-sibling/x\",\"content\":\"x\"}"
+case_ block $SB edit "{\"path\":\"$SB-sibling/x\",\"before\":\"a\",\"after\":\"b\"}"
 case_ block $SB edit '{"path":"../../x.txt","before":"a","after":"b"}'
 case_ block $SB tree '{"path":"/"}'
 case_ block $SB extensionmanager__manage_extensions '{"action":"enable","extension_name":"x"}'

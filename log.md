@@ -2,6 +2,12 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-21 12:49
+- plab-jail: sibling-sandbox write/edit test cases guarding _inside trailing-slash check (plugins/plab-jail/tests/test-jail.sh)
+
+## 2026-12-21 12:39
+- Allowlist: Secret-name vars in key-sync-state/check-status, work-manager addon name, RFC 2606 .example test URLs (user-accepted 2026-12-21) (.pre-push-allowlist)
+
 ## 2026-12-21 12:23
 - crc-status v2.4.1: ols_corp_key_expires field, S6 (skills/crc-status/SKILL.md)
 

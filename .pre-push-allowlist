@@ -50,6 +50,9 @@
   uses such as "after the work" trip it. Only the English word is
   allowed — a line that names the host as a connection target (ssh,
   scp, HOST field) is still a finding. Accepted by the user 2026-11-19.
+  Also covers `work` inside the OCM addon name `work-manager` (e.g. in
+  crc-acm-config SKILL.md and references/addon-csr-deadlock.md); it is
+  a ManagedClusterAddOn name, not the host. Accepted by the user 2026-12-21.
 - The SSH host alias `crc-vm` in crc-install (SKILL.md "CRC VM Access (SSH)"
   section, CHANGELOG/log entries). It is a suggested ~/.ssh/config alias for
   the local CRC VM via the user-networking loopback forward (HostName
@@ -61,7 +64,12 @@
   of a Kubernetes secret and its data key, never a credential value.
   The only literal is the placeholder `no-key-required` used by
   --dummy-key for unauthenticated self-hosted/Skupper endpoints.
-  Accepted by the user 2026-11-23.
+  Accepted by the user 2026-11-23. Also covers `SECRET=` / `--secret)`
+  in `skills/crc-ols/scripts/key-sync-state.sh` (default
+  `corp-models-llmcreds`, a Secret name) and `CORP_SECRET=$(oc get
+  olsconfig ...)` in `skills/crc-status/scripts/check-status.sh` (Secret
+  name read from the OLSConfig CR). Key values are compared in-process
+  and never printed. Accepted by the user 2026-12-21.
 - The `SECRET = re.compile(...)` detector pattern in
   `skills/agentfs-eval/scripts/principles/risk_scan.py` (and similar
   credential-word regexes in the principles lab). It lists words such as
@@ -79,7 +87,11 @@
   nobody; the throwaway repos need some committer identity. Only
   example.com / example.org / example.net addresses in test files are
   allowed — any other email is still a finding. Accepted by the user
-  2026-12-03.
+  2026-12-03. Also covers RFC 2606 reserved-TLD URLs such as
+  `https://corp.example/oai/v1` in test fixtures (e.g.
+  `skills/crc-ols/scripts/tests/key-sync.test.sh`); `.example` /
+  `.test` / `.invalid` hosts never resolve. Any real host URL in a
+  test is still a finding. Accepted by the user 2026-12-21.
 - Runtime credential *variables* and Kubernetes Secret *names* in the
   crc-* observability skills (crc-incident-demo, crc-ols-demo,
   crc-noo-config, crc-logging-config, crc-coo-config scripts):
