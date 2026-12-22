@@ -2,6 +2,16 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-22 12:07
+- Add 2 join misconceptions: Exclusive merge duplicates work after ✚/◯ fork; Parallel join deadlocks at loop entry (knowledge/bpmn-flow-semantics/common-misconceptions.md)
+
+## 2026-12-22 12:05
+- Add Gateway Pattern Table row to bundle index (knowledge/bpmn-flow-semantics/index.md)
+- Bundle summary: 12 → 13 concepts, mention fork × join pattern table (knowledge/bpmn-flow-semantics/index.md)
+
+## 2026-12-22 12:04
+- Add concept: Gateway Pattern Table (fork × join use cases, legend, 13 notes, join hazards) (knowledge/bpmn-flow-semantics/gateway-pattern-table.md)
+
 ## 2026-12-07 12:34
 - Refresh AgenticRun diagram (explicit merge before Analyze) (knowledge/bpmn-flow-semantics/assets/agenticrun.bpmn.png)
 

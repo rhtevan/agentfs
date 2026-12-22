@@ -3,7 +3,7 @@ type: Lesson
 title: Common BPMN Flow Misconceptions
 description: Frequently held but wrong beliefs about BPMN tasks, gateways, tokens and events, each with the correction and the spec clause that settles it.
 tags: [bpmn, misconceptions, lesson, gateway, token, task, event-based-gateway, complex-gateway]
-timestamp: 2026-12-07T12:05:00-05:00
+timestamp: 2026-12-22T12:10:00-05:00
 ---
 
 # Common BPMN Flow Misconceptions
@@ -28,6 +28,8 @@ Each row: the belief, why it's wrong, and where to check.
 | A blocking join may still pass tokens as-is | In BPMN every blocking join combines; "blocking + pass-as-is" does not exist | Tables 13.1, 13.3, 13.5; [Join Blocking](./gateway-join-blocking.md) |
 | A Complex gateway silently absorbs late tokens after firing | On reset it consumes the remaining tokens and **re-evaluates outgoing conditions**, so it may fire again | Table 13.5 |
 | A join merges branch data | Joins synchronize **tokens** only; concurrent writes to one variable race | §10.4.1; [Token and Data](./token-semantics.md) |
+| An Exclusive merge is always safe: it never waits, so it can't deadlock or duplicate work | It can't deadlock, but it forwards **every** arriving token. After a ✚ or ◯ fork, the next activity runs once per token (Multi-Merge, WCP-8). Safe only where at most one token can arrive | Table 13.2; [Pairing Pitfalls](./gateway-pairing-pitfalls.md), [Pattern Table](./gateway-pattern-table.md) |
+| A Parallel join is safe anywhere, as long as it closes a parallel section | At a **loop entry** the loop-back flow has no token on the first pass, so the join waits forever. Use an ✕ merge at loop entries | Table 13.1; [Pairing Pitfalls](./gateway-pairing-pitfalls.md), [Pattern Table](./gateway-pattern-table.md) |
 
 ## Gateways — forks and conditions
 
