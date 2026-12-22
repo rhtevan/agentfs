@@ -2,6 +2,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-22 12:16 | v3.5.1 — Fix exit 141 (SIGPIPE under pipefail): replace every piped head -N with SIGPIPE-safe first_lines; remove truncation of SKILLS_LIST (60<74), BUNDLES_LIST (20<25) and README bundle block (25<28); SIGPIPE-safe first_lines helper; stop truncating Skill list at 70 (74 skills); SIGPIPE-safe first_lines helper (consistency); Bump version 3.5.0 -> 3.5.1 (frontmatter + Overview table) |
 | 2026-11-23 20:40 | v3.5.0 — SDM unavailable: emit in-scope dimension questions + evidence_file + fallback contract (t4-in-session, persist:false) on stdout; exit 2 unchanged; Step 2/3: SDM unavailable → T4 fallback from evaluate-alignment.sh stdout questions; report label T4-fallback; Overview table version synced to frontmatter (3.3.0 -> 3.5.0) |
 | 2026-11-16 19:44 | v3.4.0 — Version history corrected: 2026-10-31 v3.0.2 relabeled v3.1.0 (release in effect) |
 | 2026-11-08 18:58 | v3.4.0 — Re-scored under current standard: build+observable gated, standardized format |

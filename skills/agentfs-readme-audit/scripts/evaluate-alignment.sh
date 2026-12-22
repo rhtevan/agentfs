@@ -16,6 +16,10 @@
 
 set -euo pipefail
 
+# SIGPIPE-safe "head -N": sed reads all input, so the upstream writer never
+# gets EPIPE (exit 141) under pipefail when output exceeds N lines.
+first_lines() { sed -n "1,${1}p"; }
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE_FILE="${1:-}"
 
@@ -30,7 +34,7 @@ SDM_CALL="${HOME}/.agents/scripts/sdm-call.sh"
 SCHEMA="${HOME}/.agents/skills/schemas/readme-alignment.yaml"
 
 # Read scope from state file to filter dimensions (user vs project)
-DETECTED_SCOPE=$(grep '^Scope:' "$STATE_FILE" | head -1 | awk '{print tolower($2)}')
+DETECTED_SCOPE=$(grep '^Scope:' "$STATE_FILE" | first_lines 1 | awk '{print tolower($2)}')
 DETECTED_SCOPE="${DETECTED_SCOPE:-user}"
 
 # --- Trace setup ---

@@ -2,6 +2,24 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-22 12:16
+- Bump version 3.5.0 -> 3.5.1 (frontmatter + Overview table) (skills/agentfs-readme-audit/SKILL.md)
+- SIGPIPE-safe first_lines helper (consistency) (skills/agentfs-readme-audit/scripts/evaluate-alignment.sh)
+
+## 2026-12-22 12:15
+- SIGPIPE-safe first_lines helper; stop truncating Skill list at 70 (74 skills) (skills/agentfs-readme-audit/scripts/gather-state.sh)
+- Fix exit 141 (SIGPIPE under pipefail): replace every | head -N with SIGPIPE-safe first_lines; remove truncation of SKILLS_LIST (60<74), BUNDLES_LIST (20<25) and README bundle block (25<28) (skills/agentfs-readme-audit/scripts/extract-comparison.sh)
+
+## 2026-12-22 12:07
+- Add 2 join misconceptions: Exclusive merge duplicates work after ✚/◯ fork; Parallel join deadlocks at loop entry (knowledge/bpmn-flow-semantics/common-misconceptions.md)
+
+## 2026-12-22 12:05
+- Add Gateway Pattern Table row to bundle index (knowledge/bpmn-flow-semantics/index.md)
+- Bundle summary: 12 → 13 concepts, mention fork × join pattern table (knowledge/bpmn-flow-semantics/index.md)
+
+## 2026-12-22 12:04
+- Add concept: Gateway Pattern Table (fork × join use cases, legend, 13 notes, join hazards) (knowledge/bpmn-flow-semantics/gateway-pattern-table.md)
+
 ## 2026-12-21 23:02
 - Write schema/index.md listing for labeled-property-graph bundle (knowledge/labeled-property-graph/schema/index.md)
 - Write properties/index.md listing for labeled-property-graph bundle (knowledge/labeled-property-graph/properties/index.md)

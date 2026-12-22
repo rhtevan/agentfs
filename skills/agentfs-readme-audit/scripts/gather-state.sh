@@ -25,6 +25,10 @@
 
 set -euo pipefail
 
+# SIGPIPE-safe "head -N": sed reads all input, so the upstream writer never
+# gets EPIPE (exit 141) under pipefail when output exceeds N lines.
+first_lines() { sed -n "1,${1}p"; }
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TRACE_LIB="${HOME}/.agents/scripts/trace-lib.sh"
 
@@ -170,7 +174,7 @@ if [[ "$SCOPE" == "user" ]]; then
   _ver=$(grep -oP 'version:\s*"\K[^"]+' \
     "${AGENTS_ROOT}/skills/agentfs-setup/SKILL.md" 2>/dev/null || true)
   if [[ -n "$_ver" ]]; then
-    TEMPLATE_VERSION=$(echo "$_ver" | head -1)
+    TEMPLATE_VERSION=$(echo "$_ver" | first_lines 1)
   fi
 
   trace 4 "gather_template_version" 0 "version=$TEMPLATE_VERSION"
@@ -186,7 +190,7 @@ if [[ "$SCOPE" == "user" ]]; then
   if [[ -f "${AGENTS_ROOT}/skills/index.md" ]]; then
     SKILL_CATEGORIES=$(grep '^|' "${AGENTS_ROOT}/skills/index.md" \
       | grep -v '^| Name\|^| Skill\|^|---\|^| -' 2>/dev/null \
-      | head -20 || true)
+      | first_lines 20 || true)
   fi
 
   # --- Output USER facts ---
@@ -198,7 +202,7 @@ if [[ "$SCOPE" == "user" ]]; then
   echo "Template version: $TEMPLATE_VERSION"
   echo ""
   echo "Skill list:"
-  echo "$SKILL_LIST" | head -70
+  echo "$SKILL_LIST"
   echo ""
   echo "Knowledge bundle list:"
   echo "$KNOWLEDGE_LIST"

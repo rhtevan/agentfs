@@ -3,7 +3,7 @@ name: agentfs-readme-audit
 description: >
   audit readme, readme alignment, readme drift, check readme
 metadata:
-  version: "3.5.0"
+  version: "3.5.1"
   model-tier: T3
   tags: [agentfs, readme, audit, semantic, pre-push]
 user-invocable: true
@@ -19,7 +19,7 @@ AgentFS scope. Supports USER and PROJECT scopes.
 
 | Property | Value |
 |----------|-------|
-| **Version** | 3.5.0 |
+| **Version** | 3.5.1 |
 | **Trigger** | Automatic during Git Push Safety, or explicit |
 | **Dependencies** | `scripts/gather-state.sh`, `scripts/evaluate-alignment.sh` |
 

@@ -23,6 +23,10 @@
 
 set -euo pipefail
 
+# SIGPIPE-safe "head -N": sed reads all input, so the upstream writer never
+# gets EPIPE (exit 141) under pipefail when output exceeds N lines.
+first_lines() { sed -n "1,${1}p"; }
+
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 [[ $# -ge 1 && -f "$1" ]] || die "Usage: extract-comparison.sh <gather-state-output-file>"
@@ -31,7 +35,7 @@ INPUT=$(cat "$1")
 
 # ── Stage 1a: Deterministic fact extraction ────────────────────────
 
-SCOPE=$(echo "$INPUT" | grep '^Scope:' | head -1 | awk '{print $2}')
+SCOPE=$(echo "$INPUT" | grep '^Scope:' | first_lines 1 | awk '{print $2}')
 SCOPE=$(echo "$SCOPE" | tr '[:upper:]' '[:lower:]')
 
 FACTS=$(echo "$INPUT" | sed -n '/^=== FILESYSTEM STATE ===/,/^=== README CONTENT ===/p' \
@@ -44,13 +48,13 @@ TEMPLATE_VERSION=$(echo "$FACTS" | grep -oP '(?<=Template version: )[\d.]+' || e
 PROJECT_SKILL_COUNT=$(echo "$FACTS" | grep -oP '(?<=Project skill count: )\d+' || echo "N/A")
 PROFILE_COUNT=$(echo "$FACTS" | grep -oP '(?<=Profile count: )\d+' || echo "N/A")
 
-DIR_TREE=$(echo "$FACTS" | sed -n '/^.*\/.agents\//,/^\s*$/p' | head -15)
+DIR_TREE=$(echo "$FACTS" | sed -n '/^.*\/.agents\//,/^\s*$/p' | first_lines 15)
 
 # Skills list from filesystem (gather-state uses "Skill list:" heading)
-SKILLS_LIST=$(echo "$FACTS" | sed -n '/^Skill list:/,/^$/p' | tail -n +2 | head -60)
+SKILLS_LIST=$(echo "$FACTS" | sed -n '/^Skill list:/,/^$/p' | tail -n +2)
 
 # Knowledge bundles list from filesystem
-BUNDLES_LIST=$(echo "$FACTS" | sed -n '/^Knowledge bundle list:/,/^$/p' | tail -n +2 | head -20)
+BUNDLES_LIST=$(echo "$FACTS" | sed -n '/^Knowledge bundle list:/,/^$/p' | tail -n +2)
 
 README=$(echo "$INPUT" | sed -n '/^=== README CONTENT ===/,$ p' | tail -n +4)
 README_LINES=$(echo "$README" | wc -l)
@@ -60,13 +64,13 @@ README_LINES=$(echo "$README" | wc -l)
 # NO judgment — just present the relevant excerpt alongside the fact.
 
 # D1/P1: Skill count — any numeric mention of skills
-SKILL_COUNT_EXCERPTS=$(echo "$README" | grep -n '\b[0-9]\+\s*skills\?\b' 2>/dev/null | head -5 || true)
+SKILL_COUNT_EXCERPTS=$(echo "$README" | grep -n '\b[0-9]\+\s*skills\?\b' 2>/dev/null | first_lines 5 || true)
 
 # D2: Skill categories — the category table
-CATEGORY_TABLE=$(echo "$README" | sed -n '/| Category | Examples/,/^$/p' | head -20)
+CATEGORY_TABLE=$(echo "$README" | sed -n '/| Category | Examples/,/^$/p' | first_lines 20)
 
 # D3: Knowledge bundles — the bundle list
-BUNDLE_LIST_README=$(echo "$README" | sed -n '/Current bundles:/,/^See/p' | head -25)
+BUNDLE_LIST_README=$(echo "$README" | sed -n '/Current bundles:/,/^See/p')
 
 # D6: Version references — ALL version-like strings with surrounding context
 # Strip fenced code blocks (```...```) before grepping to avoid matching
@@ -74,7 +78,7 @@ BUNDLE_LIST_README=$(echo "$README" | sed -n '/Current bundles:/,/^See/p' | head
 # SKILL.md template example). awk preserves original line numbers.
 VERSION_EXCERPTS=$(echo "$README" | awk '/^```/{skip=!skip; next} !skip{print NR":"$0}' \
   | grep 'v[0-9]\+\.[0-9]\+\.[0-9]\+\|[0-9]\+\.[0-9]\+\.[0-9]\+' 2>/dev/null \
-  | grep -v 'http\|Copyright\|semver\|e\.g\.\|example' | head -10 || true)
+  | grep -v 'http\|Copyright\|semver\|e\.g\.\|example' | first_lines 10 || true)
 
 # D4: Directory structure — tree diagrams in README
 # Scope-aware: USER scope → only tree blocks without "AGENTS.md" (USER layout)
@@ -106,10 +110,10 @@ for _f in "$_D4_TMPDIR"/block_*; do
   fi
 done
 rm -rf "$_D4_TMPDIR"
-README_TREES=$(echo "$README_TREES" | head -20)
+README_TREES=$(echo "$README_TREES" | first_lines 20)
 
 # D5: Guardrail summary — rule table
-RULE_TABLE=$(echo "$README" | sed -n '/| # | Name | When | Do/,/^$/p' | head -15)
+RULE_TABLE=$(echo "$README" | sed -n '/| # | Name | When | Do/,/^$/p' | first_lines 15)
 
 # D7: Feature descriptions — skill names in parenthesized backticks
 SKILL_REFS=$(echo "$README" | grep -oP '\(`[a-z][\w-]+`\)' | tr -d '()`' | sort -u || true)
@@ -127,12 +131,12 @@ for ref in $SKILL_REFS; do
 done
 
 # D8: Setup instructions — paths and commands
-SETUP_SECTION=$(echo "$README" | sed -n '/## Getting Started/,/## Directory Structure/p' | head -40)
+SETUP_SECTION=$(echo "$README" | sed -n '/## Getting Started/,/## Directory Structure/p' | first_lines 40)
 
 # D8 filesystem validation: check key paths and URLs referenced in setup
 # This gives the SDM factual context to distinguish "instruction to create"
 # from "claim about current state"
-AGENTS_ROOT=$(echo "$INPUT" | grep '^Agents root:' | head -1 | awk '{print $3}')
+AGENTS_ROOT=$(echo "$INPUT" | grep '^Agents root:' | first_lines 1 | awk '{print $3}')
 AGENTS_ROOT="${AGENTS_ROOT:-${HOME}/.agents}"
 D8_VALIDATIONS=""
 if [[ -d "$AGENTS_ROOT" ]]; then
@@ -192,7 +196,7 @@ echo "Filesystem:"
 echo "$DIR_TREE"
 if [[ -n "$README_TREES" ]]; then
   echo "README tree diagrams (first):"
-  echo "$README_TREES" | head -15
+  echo "$README_TREES" | first_lines 15
 else
   echo "README: no directory tree found"
 fi
