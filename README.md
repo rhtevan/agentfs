@@ -314,12 +314,13 @@ Current bundles:
 - **CRC Host Memory & zram** — Host-side memory for a large CRC VM next to desktop apps on Fedora: zram fundamentals, sizing (`ram / 2` zstd), swappiness/tuned, reconfiguration gotchas, A/B test method
 - **Lean 4 Crash Course** — Lean 4 for TDD/SDD/Gherkin engineers: claims as types, proofs as terms, kernel and axioms, the three layers (spec / def / conformance claim), Lean-Driven Development, bash→Lean, verification gaps G0–G4, AI provers, and an AgentFS integration assessment with kill criteria
 - **OPP Hub 6-node SOP** — Strategy (Rev 8.2) and runnable SOP for a 6-node OpenShift Platform Plus hub on OCP 4.22 EUS (Agent-Based Installer, ODF, CNV, hosted control planes): per-step scripts with gates and dry-run, site acceptance tests, review findings
+- **Three-Overs** — Over-thinking (design/spec → Value), over-engineering (implementation → Efficiency), over-reacting (operations → Effectiveness), with their Under counterparts and the over-reacting mitigation boundary
 
 See [`knowledge/index.md`](knowledge/index.md) for the full catalog.
 
 ## Structural Rules
 
-AgentFS v7.16.2 enforces 7 operational rules as numbered subsections
+AgentFS v7.17.0 enforces 7 operational rules as numbered subsections
 (`### N. Name`) with When/Do pairs in AGENTS.md. Behavioral
 norms (false premises, consent, risk naming, bounded effort) live in
 SOUL.md Principles — the self-discipline layer. AGENTS.md rules handle
@@ -614,7 +615,7 @@ sections, regenerates from template, re-injects preserved sections).
 Every generated AGENTS.md carries a version stamp on line 1:
 
 ```html
-<!-- agentfs-template-version: 7.16.2 -->
+<!-- agentfs-template-version: 7.17.0 -->
 ```
 
 AGENTS.md is divided into two ownership zones:

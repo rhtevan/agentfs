@@ -2,6 +2,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-21 22:08 | v7.17.0 — SOUL template: add 7th principle 'Root cause first' (over-reacting, three-overs Effectiveness) after Bounded effort; shipped by user decision, unproven in the Principle Factory (G2 not elicited at T2 4/4, T4 4/4); test-soul-authoring T3.4: 7 template principles (adds Root cause first); version 7.16.2 -> 7.17.0 for the SOUL template change (Root cause first) |
 | 2026-12-16 17:31 | v7.16.2 — Rule 2 Heads Up: 🎯 Purpose and ⏱️ Wait emoji, aligned with 📣 Intent |
 | 2026-12-16 17:27 | v7.16.1 — Rule 2 Heads Up: Intent, Purpose, Wait labels in bold; list replaces the code fence (rendered with literal backslashes) |
 | 2026-12-16 17:26 | v7.16.0 — Rule 2 Pre-Flight adds Heads Up (Intent/Purpose/Wait, under 100 words) for turns over ~30 s or with a high-risk command; replaces the per-project announce-every-command preference; Heads Up labels Intent, Purpose, Wait in bold (list instead of code fence) |

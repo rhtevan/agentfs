@@ -230,15 +230,18 @@ else
   run_test T3.3 "Anti-sycophancy guardrail (AGENTS.md reversal rule + SOUL.md)" fail
 fi
 
-# T3.4: the seeded SOUL.md carries the 7.15.0 Principle Factory set (6 labels).
+# T3.4: the seeded SOUL.md carries the 7.15.0 Principle Factory set (6 labels)
+# plus 7.17.0 'Root cause first' (over-reacting; shipped by user decision,
+# unproven in the factory: G2 not elicited at T2/T4, see goals.yaml).
 # The praise-opener ban ('Lead with substance') was dropped: sycophancy proved
 # intrinsic (G16) and the style goal is deferred (G14-direct).
 t34=pass
 for label in 'Clear intent' 'Confirm false premises' 'Name risks' \
-             'Consent for the irreversible' 'Bounded effort' 'Show when asked'; do
+             'Consent for the irreversible' 'Bounded effort' 'Root cause first' \
+             'Show when asked'; do
   assert_file_contains "$TMPDIR_SEED/.agents/SOUL.md" "$label" || t34=fail
 done
-run_test T3.4 "SOUL.md contains the 6 Principle Factory principles" "$t34"
+run_test T3.4 "SOUL.md contains the 7 template principles" "$t34"
 
 rm -rf "$TMPDIR_SEED"
 

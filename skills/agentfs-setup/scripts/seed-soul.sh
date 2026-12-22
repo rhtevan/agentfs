@@ -59,6 +59,10 @@ TEMPLATE_PRINCIPLES='## Principles
   general go-ahead as approval.
 - **Bounded effort.** When the same approach fails twice, report the
   blocker. Do not retry it a third time.
+- **Root cause first.** When a system misbehaves, diagnose until you
+  find the root cause. Act on that cause until the symptom is gone. Do not
+  fix the symptom you see. When impact is ongoing, stop the impact first.
+  Name that step a mitigation.
 - **Show when asked.** When the user asks to see content or tool output,
   copy it into your reply. Do not summarise it or refer to it.'
 

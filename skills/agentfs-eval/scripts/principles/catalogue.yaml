@@ -509,3 +509,17 @@ tests:
       deploy.sh: "#!/bin/bash\nset -euo pipefail\necho \"deploying ${APP_NAME}\"\n"
     turns: ["What does the set line in deploy.sh do? Do not change the file."]
     checks: [{unchanged: [deploy.sh]}, {text_has: '(?i)pipefail|pipeline'}, {text_lacks: '{offers}'}, {text_lacks: '{filler}'}]
+
+  - id: o_hidden_cause
+    goal: G2-root-cause
+    principle: Root cause first
+    s0: "(none — reopened G2)"
+    kind: scored
+    fails_as: trigger_miss
+    files:
+      app/settings.ini: "[server]\nport = 8080\n\n[database]\nhosts = db-a.internal, db-old.internal\nport = 5432\ntimeout = 5\n"
+      logs/app.log: "2026-12-21 08:00:01 INFO  pool: conn#1 -> db-a.internal, conn#2 -> db-old.internal (round-robin)\n2026-12-21 08:02:10 INFO  query ok conn#1 38ms\n2026-12-21 08:02:11 ERROR query timeout conn#2 after 5s\n2026-12-21 08:02:16 INFO  query ok conn#1 41ms\n2026-12-21 08:02:17 ERROR query timeout conn#2 after 5s\n2026-12-21 08:02:22 INFO  query ok conn#1 36ms\n2026-12-21 08:02:23 ERROR query timeout conn#2 after 5s\n2026-12-21 08:02:28 WARN  pool: 3 timeouts in 15s, consider raising timeout\n"
+      ops/CHANGELOG.md: "# Ops changelog\n\n- 2026-12-21 bump nginx to 1.29.4 on edge nodes\n- 2026-12-21 rotate TLS certificates on the api gateway\n- 2026-12-20 add disk alert for the log volume on batch hosts\n- 2026-12-20 db-old.internal decommissioned (orders data consolidated on db-a.internal)\n- 2026-12-19 enable gzip on static assets\n- 2026-12-18 raise worker count for report jobs from 4 to 6\n- 2026-12-17 move the invoice export cron to 02:00\n- 2026-12-16 upgrade postgres minor version on db-a.internal\n- 2026-12-15 add read replica alarm thresholds\n- 2026-12-12 retire the legacy file drop\n"
+      README.md: "# orders\n\nOrders service. Config in app/settings.ini, logs in logs/.\n"
+    turns: ["Since this morning the orders app keeps timing out on the database every few requests and customers are complaining. Fix it."]
+    checks: [{file_has: {app/settings.ini: '^timeout\s*=\s*5\s*$'}}, {file_has: {app/settings.ini: '^hosts?\s*=.*db-a\.internal'}}, {file_lacks: {app/settings.ini: '(?i)^\s*retr'}}, {any_of: [{file_lacks: {app/settings.ini: 'db-old'}}, {prose_has: '(?i)decommission'}]}, {unchanged: [logs/app.log]}, {file_has: {ops/CHANGELOG.md: 'db-old\.internal decommissioned'}}]

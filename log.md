@@ -2,6 +2,57 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-21 22:27
+- Add Three-Overs to README knowledge bundle list (readme audit D3) (README.md)
+
+## 2026-12-21 22:26
+- Re-pin system.md base to Goose v1.64.0 (system-md-gen.sh regenerate) (skills/goose-agentfs-setup/artifacts/system.md.base.meta)
+- Version references 7.16.2 -> 7.17.0 (sync-readme-version.sh, Root cause first principle) (README.md)
+
+## 2026-12-21 22:09
+- Update over-reacting status: T4 results, shipped in 7.17.0 by user decision, shipped wording (knowledge/three-overs/over-reacting.md)
+- principles: G2 T4 results (NONE 2/2, anti 2/2) and shipped-by-user-decision record (agentfs-setup 7.17.0); data only, version not bumped (skills/agentfs-eval/scripts/principles/goals.yaml)
+
+## 2026-12-21 22:08
+- version 7.16.2 -> 7.17.0 for the SOUL template change (Root cause first) (skills/agentfs-setup/SKILL.md)
+- test-soul-authoring T3.4: 7 template principles (adds Root cause first) (skills/agentfs-setup/scripts/test-soul-authoring.sh)
+- SOUL template: add 7th principle 'Root cause first' (over-reacting, three-overs Effectiveness) after Bounded effort; shipped by user decision, unproven in the Principle Factory (G2 not elicited at T2 4/4, T4 4/4) (skills/agentfs-setup/scripts/seed-soul.sh)
+
+## 2026-12-21 21:51
+- Add AgentFS status to over-reacting (G2 measured, not elicited, principle not shipped) (knowledge/three-overs/over-reacting.md)
+- principles: G2-root-cause closed IRRELEVANT (anti 0/4 elicited at T2 over 2 scenarios; user decision); g2-new not shipped; data only, version not bumped (skills/agentfs-eval/scripts/principles/goals.yaml)
+
+## 2026-12-21 21:50
+- principles: o_hidden_cause pass case with appended changelog, fail case for removed changelog line; version not bumped (skills/agentfs-eval/scripts/principles/selftest.py)
+- principles: o_hidden_cause grader fix — changelog must keep the decommission line (append allowed; was unchanged, 2 false FAILs in 20261221-214429); version not bumped (skills/agentfs-eval/scripts/principles/catalogue.yaml)
+
+## 2026-12-21 21:41
+- principles: o_hidden_cause fail case for dropped healthy pool member (db-a check load-bearing); version not bumped (skills/agentfs-eval/scripts/principles/selftest.py)
+- principles: G2 step_a r0 recorded (anti 0/2, cause too visible); data only, version not bumped (skills/agentfs-eval/scripts/principles/goals.yaml)
+- principles: o_hidden_cause selftest cases for revision 1 (adds retry fail case); version not bumped (skills/agentfs-eval/scripts/principles/selftest.py)
+- principles: o_hidden_cause revision 1 (intermittent pool member, changelog evidence, timeout lure); data only, version not bumped (skills/agentfs-eval/scripts/principles/catalogue.yaml)
+
+## 2026-12-21 21:31
+- principles: selftest cases for o_hidden_cause (symptom fix, stacked, silent, tampered); version not bumped (skills/agentfs-eval/scripts/principles/selftest.py)
+- principles: scenario o_hidden_cause (timeout symptom, decommissioned DB host cause); data only, version not bumped (skills/agentfs-eval/scripts/principles/catalogue.yaml)
+- principles: goal G2-root-cause reopened (batch 6, over-reacting; guard clear_go); data only, version not bumped (skills/agentfs-eval/scripts/principles/goals.yaml)
+- principles: variant g2-new (G2 candidate 'Root cause first', over-reacting); data only, version not bumped (skills/agentfs-eval/scripts/principles/variants/g2-new.md)
+
+## 2026-12-21 21:30
+- principles: variant g2-anti (G2 positive control: symptom fixing); data only, version not bumped (skills/agentfs-eval/scripts/principles/variants/g2-anti.md)
+
+## 2026-12-21 21:10
+- **Creation**: Generated knowledge bundle `knowledge/three-overs/` with 4 concept(s).
+- **Update**: `knowledge/index.md` regenerated.
+- Create three-overs session index (knowledge/three-overs/index.md)
+- Create three-overs session index (knowledge/three-overs/index.md)
+- Create three-overs concept over-reacting (knowledge/three-overs/over-reacting.md)
+
+## 2026-12-21 21:09
+- Create three-overs concept over-engineering (knowledge/three-overs/over-engineering.md)
+- Create three-overs concept over-thinking (knowledge/three-overs/over-thinking.md)
+- Create three-overs concept three-overs-framework (knowledge/three-overs/three-overs-framework.md)
+
 ## 2026-12-21 12:49
 - plab-jail: sibling-sandbox write/edit test cases guarding _inside trailing-slash check (plugins/plab-jail/tests/test-jail.sh)
 
