@@ -3,7 +3,7 @@ type: Lesson
 title: Common BPMN Flow Misconceptions
 description: Frequently held but wrong beliefs about BPMN tasks, gateways, tokens and events, each with the correction and the spec clause that settles it.
 tags: [bpmn, misconceptions, lesson, gateway, token, task, event-based-gateway, complex-gateway]
-timestamp: 2026-12-22T12:10:00-05:00
+timestamp: 2026-12-22T12:35:00-05:00
 ---
 
 # Common BPMN Flow Misconceptions
@@ -29,6 +29,7 @@ Each row: the belief, why it's wrong, and where to check.
 | A Complex gateway silently absorbs late tokens after firing | On reset it consumes the remaining tokens and **re-evaluates outgoing conditions**, so it may fire again | Table 13.5 |
 | A join merges branch data | Joins synchronize **tokens** only; concurrent writes to one variable race | §10.4.1; [Token and Data](./token-semantics.md) |
 | An Exclusive merge is always safe: it never waits, so it can't deadlock or duplicate work | It can't deadlock, but it forwards **every** arriving token. After a ✚ or ◯ fork, the next activity runs once per token (Multi-Merge, WCP-8). Safe only where at most one token can arrive | Table 13.2; [Pairing Pitfalls](./gateway-pairing-pitfalls.md), [Pattern Table](./gateway-pattern-table.md) |
+| An Inclusive join waits until no more tokens can arrive | It waits for an empty input only while some token could reach it **and** that token could not reach a filled input. A token that could reach both is not waited for | Table 13.3 (verbatim in [Join Blocking](./gateway-join-blocking.md)) |
 | A Parallel join is safe anywhere, as long as it closes a parallel section | At a **loop entry** the loop-back flow has no token on the first pass, so the join waits forever. Use an ✕ merge at loop entries | Table 13.1; [Pairing Pitfalls](./gateway-pairing-pitfalls.md), [Pattern Table](./gateway-pattern-table.md) |
 
 ## Gateways — forks and conditions
@@ -55,14 +56,16 @@ Each row: the belief, why it's wrong, and where to check.
 | Its icon is a plain pentagon in a diamond | Pentagon inside a **double circle** (catch Multiple Intermediate). The instantiating variant has a single circle | §10.6.6 Fig. 10.115–10.119; [Event-Based Gateway](./event-based-gateway.md) |
 | The parallel instantiating variant waits for all events before starting | It instantiates on the **first** event; the others stay active and are expected before normal completion | §10.6.6 |
 | A mid-process event gateway can be parallel | A non-instantiating event gateway must be **Exclusive** | §10.6.6, Table 10.127 |
+| An event gateway is diverging only; it can never merge | The spec gives it "pass-through semantics for a set of incoming branches (merging behavior)". It needs ≥ 2 outgoing flows, so a multi-in event gateway is Mixed | §13.4.4 Fig. 13.6, §10.6.6; [Event-Based Gateway](./event-based-gateway.md) |
 
 ## Modelling state machines
 
 | Misconception | Correction | Source |
 |---------------|-----------|--------|
 | A UML state diagram is the only fit for a state machine | BPMN can model it with events as states and tasks as handlers. That also shows priority dispatch and persistence | [Event-as-State](./event-as-state.md) |
+| Common Executable conformance covers every gateway type | Table 2.3 lists only `exclusiveGateway`, `parallelGateway` and `eventBasedGateway`. **Inclusive and Complex are absent.** Inclusive is in Analytic (Table 2.2); Complex is in no sub-class, only full Process Modeling Conformance | §2.2.1–2.2.2, Tables 2.1–2.3; [Gateway Direction](./gateway-direction.md) |
 | A mixed gateway is a neat way to join-then-split | Mixed applies one type to both sides. Common Executable conformance excludes Mixed for ✕/✚. Draw a join followed by a split | Table 2.3, §10.6.1; [Gateway Direction](./gateway-direction.md) |
 
 # Citations
 
-[1] [OMG BPMN 2.0.2, formal/2013-12-09](https://www.omg.org/spec/BPMN/2.0.2/PDF) — §7.2, Table 2.3, §8.4.13, Table 8.69, §10.2.2, §10.4.1, §10.5.6, Table 10.90, §10.6.1, §10.6.6, Table 10.127, §13.3, Tables 13.1–13.5
+[1] [OMG BPMN 2.0.2, formal/2013-12-09](https://www.omg.org/spec/BPMN/2.0.2/PDF) — §7.2, §2.2, Tables 2.1–2.3, §8.4.13, Table 8.69, §10.2.2, §10.4.1, §10.5.6, Table 10.90, §10.6.1, §10.6.6, Table 10.127, §13.3, §13.4.4, Tables 13.1–13.5

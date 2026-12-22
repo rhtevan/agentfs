@@ -2,6 +2,18 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-22 12:33
+- Add 3 spec-verified rows: Inclusive join rule, event gateway merging, Common Executable gateway scope (knowledge/bpmn-flow-semantics/common-misconceptions.md)
+- Reword OR-join loop hazard per Table 13.3, labelled inference (knowledge/bpmn-flow-semantics/gateway-pairing-pitfalls.md)
+
+## 2026-12-22 12:32
+- Correct 'never a join': spec gives pass-through merging (§13.4.4) (knowledge/bpmn-flow-semantics/event-based-gateway.md)
+- Add verified conformance sub-class table (Tables 2.1-2.3); Event-based pass-through merge (knowledge/bpmn-flow-semantics/gateway-direction.md)
+
+## 2026-12-22 12:31
+- Verify note 5 vs Table 13.3; Event-based pass-through merge (note 14); Multi-Merge is spec-supported (knowledge/bpmn-flow-semantics/gateway-pattern-table.md)
+- Quote Table 13.3 Inclusive activation rule verbatim; fix 'no more tokens can arrive' paraphrase (knowledge/bpmn-flow-semantics/gateway-join-blocking.md)
+
 ## 2026-12-22 12:07
 - Add 2 join misconceptions: Exclusive merge duplicates work after ✚/◯ fork; Parallel join deadlocks at loop entry (knowledge/bpmn-flow-semantics/common-misconceptions.md)
 

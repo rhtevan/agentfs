@@ -3,7 +3,7 @@ type: Reference
 title: Gateway Join — Blocking and Combine
 description: Inbound token behavior of Exclusive, Inclusive, Parallel and Complex joins along two axes — timing (blocking vs non-blocking) and combine (merge into one token vs pass as-is) — with verbatim spec quotes.
 tags: [bpmn, gateway, join, synchronization, blocking, merge, parallel, inclusive, exclusive, complex]
-timestamp: 2026-12-07T12:05:00-05:00
+timestamp: 2026-12-22T12:35:00-05:00
 ---
 
 # Gateway Join — Blocking and Combine
@@ -44,11 +44,25 @@ pass-as-is" does not exist in the spec.
 > Each token arriving at any incoming Sequence Flows activates the
 > gateway and is routed to exactly one of the outgoing Sequence Flows.
 
-**Inclusive (Table 13.3)** — activation condition, paraphrased:
-the gateway activates when at least one incoming flow has a token **and**,
-for every path from a token-bearing flow to an empty incoming flow,
-there is also a path from that token to a token-bearing incoming flow
-(no more tokens can arrive upstream).
+**Inclusive (Table 13.3)** — activation condition, verbatim:
+> The Inclusive Gateway is activated if
+> • At least one incoming Sequence Flow has at least one token and
+> • For every directed path formed by sequence flow that
+>   - starts with a Sequence Flow f of the diagram that has a token,
+>   - ends with an incoming Sequence Flow of the inclusive gateway that has no token, and
+>   - does not visit the Inclusive Gateway.
+> • There is also a directed path formed by Sequence Flow that
+>   - starts with f,
+>   - ends with an incoming Sequence Flow of the inclusive gateway that has a token, and
+>   - does not visit the Inclusive Gateway.
+
+Plain reading: the gateway waits for an empty input only while some
+token could still reach that input **and** the same token could not
+reach an input that already has a token. Paths through the gateway
+itself don't count. It does **not** wait until no more tokens can
+arrive: a token that could reach both an empty and a filled input is
+not waited for. "Active branch" is this bundle's shorthand. The spec
+states the rule only in terms of paths.
 > Upon execution, a token is consumed from each incoming Sequence Flow
 > that has a token.
 

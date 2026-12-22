@@ -3,7 +3,7 @@ type: Reference
 title: Event-Based Gateway (Deferred Choice)
 description: Icon variants, configuration rules and race semantics of the BPMN Event-Based Gateway, including the instantiating exclusive and parallel variants.
 tags: [bpmn, gateway, event-based, deferred-choice, race, instantiate, wcp16]
-timestamp: 2026-12-07T12:05:00-05:00
+timestamp: 2026-12-22T12:35:00-05:00
 ---
 
 # Event-Based Gateway (Deferred Choice)
@@ -45,7 +45,11 @@ a single thin line.
   - don't mix Message events and Receive Tasks in one configuration;
   - Receive Tasks used here must not have boundary events.
 - Targets must have **no other incoming** sequence flows.
-- Diverging only; it is never a join.
+- It can also merge. The spec gives it "pass-through semantics for a
+  set of incoming branches (merging behavior)" (§13.4.4, Figure 13.6).
+  It always has ≥ 2 outgoing flows, so with several incoming flows it
+  is a Mixed gateway. A separate ✕ merge in front of it is clearer
+  *(judgement)*.
 
 ## Execution semantics
 
@@ -77,4 +81,4 @@ Related: [Gateway Direction](./gateway-direction.md),
 
 # Citations
 
-[1] [OMG BPMN 2.0.2, formal/2013-12-09](https://www.omg.org/spec/BPMN/2.0.2/PDF) — §10.6.6 Event-Based Gateway (Figures 10.115–10.119, Table 10.127), Table 13.4 (execution semantics)
+[1] [OMG BPMN 2.0.2, formal/2013-12-09](https://www.omg.org/spec/BPMN/2.0.2/PDF) — §10.6.6 Event-Based Gateway (Figures 10.115–10.119, Table 10.127), §13.4.4 and Table 13.4 (execution semantics, pass-through merging)

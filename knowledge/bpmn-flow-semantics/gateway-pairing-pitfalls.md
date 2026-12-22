@@ -3,7 +3,7 @@ type: Troubleshooting
 title: Gateway Pairing Pitfalls (Deadlock, Multi-Merge, Loops)
 description: Mismatched fork/join gateway pairs cause deadlock or duplicate execution; how to spot and fix them, with workflow-pattern names.
 tags: [bpmn, gateway, deadlock, multi-merge, loop, workflow-patterns, troubleshooting]
-timestamp: 2026-12-07T12:05:00-05:00
+timestamp: 2026-12-22T12:35:00-05:00
 ---
 
 # Gateway Pairing Pitfalls
@@ -18,7 +18,7 @@ you know why you are breaking the rule.
 | Instance hangs forever at a join | **XOR fork → AND join**: only one branch carries a token; the parallel join waits for all | Close with an XOR merge (or match the fork type) |
 | Downstream activity runs N times | **AND fork → XOR join**: the exclusive merge forwards every token (Multi-Merge, WCP8) | Close with an AND join |
 | Downstream runs 1..N times unpredictably | **OR fork → XOR join** | Close with an OR join |
-| OR join in a loop never fires, or fires early | Inclusive join needs to know whether more tokens can still arrive upstream; loops make that analysis costly and surprising | Use an **XOR merge** at loop entry; keep OR joins outside loops |
+| OR join in a loop waits on a token that never comes, or fires again when a late token arrives | The Table 13.3 rule decides from where tokens *could* go, not where they will go. It waits for a token that could reach an empty input, and not for one that could also reach a filled input. In loops and unstructured flow those differ from what actually happens *(inference; the spec itself lists WCP-37/38 support)* | Use an **XOR merge** at loop entry; keep OR joins outside loops |
 | Activity starts twice after a parallel section | Several incoming flows into a task = uncontrolled flow (implicit XOR merge) | Add an explicit join gateway before the task |
 | Non-interrupting boundary path rejoins and duplicates work | The boundary path is a parallel token | End it with its own End Event, or join deliberately (§10.5.6) |
 
