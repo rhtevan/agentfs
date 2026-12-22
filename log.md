@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-22 12:22
+- README: add Labeled Property Graph (Neo4j) to Current bundles list (24 → 25, matches filesystem) (README.md)
+
 ## 2026-12-22 12:16
 - Bump version 3.5.0 -> 3.5.1 (frontmatter + Overview table) (skills/agentfs-readme-audit/SKILL.md)
 - SIGPIPE-safe first_lines helper (consistency) (skills/agentfs-readme-audit/scripts/evaluate-alignment.sh)

@@ -315,6 +315,7 @@ Current bundles:
 - **Lean 4 Crash Course** — Lean 4 for TDD/SDD/Gherkin engineers: claims as types, proofs as terms, kernel and axioms, the three layers (spec / def / conformance claim), Lean-Driven Development, bash→Lean, verification gaps G0–G4, AI provers, and an AgentFS integration assessment with kill criteria
 - **OPP Hub 6-node SOP** — Strategy (Rev 8.2) and runnable SOP for a 6-node OpenShift Platform Plus hub on OCP 4.22 EUS (Agent-Based Installer, ODF, CNV, hosted control planes): per-step scripts with gates and dry-run, site acceptance tests, review findings
 - **Three-Overs** — Over-thinking (design/spec → Value), over-engineering (implementation → Efficiency), over-reacting (operations → Effectiveness), with their Under counterparts and the over-reacting mitigation boundary
+- **Labeled Property Graph (Neo4j)** — LPG model as implemented by Neo4j: element anatomy, labels vs relationship types, identity, schema-optional constraints, property value types, how labels/types/properties drive query performance, LPG vs RDF
 
 See [`knowledge/index.md`](knowledge/index.md) for the full catalog.
 
