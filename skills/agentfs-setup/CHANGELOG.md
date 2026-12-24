@@ -2,6 +2,7 @@
 
 | Updated | Change |
 |---------|--------|
+| 2026-12-23 19:14 | v7.17.0 — merge-log-entry.sh: lock moved to ${TMPDIR:-/tmp}/agentfs-locks-$UID/<sha256(realpath)>.lock (no log.md.lock litter; cleared on reboot); refuses symlinked/foreign lock dir (exit 3); tests 9, 12-15 |
 | 2026-12-21 22:08 | v7.17.0 — SOUL template: add 7th principle 'Root cause first' (over-reacting, three-overs Effectiveness) after Bounded effort; shipped by user decision, unproven in the Principle Factory (G2 not elicited at T2 4/4, T4 4/4); test-soul-authoring T3.4: 7 template principles (adds Root cause first); version 7.16.2 -> 7.17.0 for the SOUL template change (Root cause first) |
 | 2026-12-16 17:31 | v7.16.2 — Rule 2 Heads Up: 🎯 Purpose and ⏱️ Wait emoji, aligned with 📣 Intent |
 | 2026-12-16 17:27 | v7.16.1 — Rule 2 Heads Up: Intent, Purpose, Wait labels in bold; list replaces the code fence (rendered with literal backslashes) |

@@ -24,7 +24,17 @@
 #                (exit 1) — prevents injecting a second header mid-file
 #   warned     : entry with no trailing (relative/path)
 #
-# Exit codes: 0 = success, 1 = malformed log file, 2 = invalid entry
+# Lock: an flock on ${AGENTFS_LOCK_DIR:-${TMPDIR:-/tmp}/agentfs-locks-$UID}/<sha256(realpath LOG)>.lock
+#   Kept out of the project tree (no log.md.lock litter); /tmp is cleared on
+#   reboot and systemd-tmpfiles ages out locks unused for 10 days (each use
+#   truncates the lock, refreshing its mtime). The directory must be a real
+#   directory owned by the caller (mode forced to 0700) — /tmp is shared, so a
+#   symlinked or foreign-owned lock dir is refused (exit 3). All writers of one
+#   log must see the same /tmp (not PrivateTmp/Flatpak/containers), or set
+#   AGENTFS_LOCK_DIR / TMPDIR to a shared path.
+#
+# Exit codes: 0 = success, 1 = malformed log file, 2 = invalid entry,
+#             3 = unsafe lock directory
 
 set -euo pipefail
 
@@ -128,7 +138,20 @@ fi
 # ── Serialize access with flock ────────────────────────────────────
 # Prevents race condition when multiple post-write calls target
 # the same log file in rapid succession.
-LOCK_FILE="${LOG_FILE}.lock"
+LOCK_DIR="${AGENTFS_LOCK_DIR:-${TMPDIR:-/tmp}/agentfs-locks-$(id -u)}"
+# shellcheck disable=SC2174  # parent (/tmp or $TMPDIR) exists; mode re-forced below
+mkdir -p -m 700 -- "$LOCK_DIR" 2>/dev/null || true
+# Check AFTER mkdir: mkdir -p succeeds on a pre-planted symlink to a directory.
+if [[ -L "$LOCK_DIR" || ! -d "$LOCK_DIR" || ! -O "$LOCK_DIR" ]]; then
+  echo "[merge-log-entry] ❌ Unsafe lock directory: $LOCK_DIR" >&2
+  echo "    It must be a real directory owned by $(id -un) (not a symlink)." >&2
+  echo "    Remove it or set AGENTFS_LOCK_DIR to a private directory." >&2
+  exit 3
+fi
+chmod 700 -- "$LOCK_DIR"
+# One lock per log, whatever path (relative, symlinked) the caller used.
+LOCK_KEY="$(realpath -- "$LOG_FILE" | sha256sum | cut -c1-32)"
+LOCK_FILE="$LOCK_DIR/${LOCK_KEY}.lock"
 exec 9>"$LOCK_FILE"
 flock 9
 

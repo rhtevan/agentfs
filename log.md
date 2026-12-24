@@ -2,6 +2,10 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:14
+- merge-log-entry.sh: lock moved to ${TMPDIR:-/tmp}/agentfs-locks-$UID/`<sha256(realpath)>`.lock (no log.md.lock litter; cleared on reboot); refuses symlinked/foreign lock dir (exit 3); tests 9, 12-15 (skills/agentfs-setup/scripts/test-merge-log-entry.sh)
+- merge-log-entry.sh: lock moved to ${TMPDIR:-/tmp}/agentfs-locks-$UID/`<sha256(realpath)>`.lock (no log.md.lock litter; cleared on reboot); refuses symlinked/foreign lock dir (exit 3); tests 9, 12-15 (skills/agentfs-setup/scripts/merge-log-entry.sh)
+
 ## 2026-12-23 18:57
 - goose-corp-provider v1.4.0: catalog drift check (skills/goose-corp-provider/SKILL.md)
 - goose-corp-provider v1.4.0: catalog drift check (skills/goose-corp-provider/scripts/check-drift.sh)

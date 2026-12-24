@@ -28,6 +28,8 @@ assert_not_contains() { # label pattern text
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+# Keep test locks out of the real /tmp/agentfs-locks-$UID
+export AGENTFS_LOCK_DIR="$TMP/locks"
 
 fresh_log() { # path
   printf '# Directory Update Log\n\n<!-- Append-only. Newest entries at top. -->\n\n## 2020-01-01 00:00\n- Old entry (x.md)\n' > "$1"
@@ -97,11 +99,16 @@ bash "$MERGE" "$L" "- New (x.md)" >/dev/null 2>&1
 [[ $(grep -c 'Append-only' "$L") -eq 1 ]] \
   && pass "Comment retained exactly once" || fail "Comment retained exactly once" "count=$(grep -c 'Append-only' "$L")"
 
-# ── Test 9: lock file survives (concurrency safety) ────────────────
-echo "=== Test 9: Lock file not deleted ==="
+# ── Test 9: lock lives in the lock dir, survives (concurrency safety) ──
+echo "=== Test 9: Lock file in lock dir, not deleted, no litter ==="
 L="$TMP/t9.md"; fresh_log "$L"
 bash "$MERGE" "$L" "- Entry one (x.md)" >/dev/null 2>&1
-[[ -f "$L.lock" ]] && pass "Lock file persists" || fail "Lock file persists" "lock removed — inode race possible"
+KEY=$(realpath "$L" | sha256sum | cut -c1-32)
+[[ -f "$AGENTFS_LOCK_DIR/$KEY.lock" ]] && pass "Lock file persists in lock dir" \
+  || fail "Lock file persists in lock dir" "lock missing — inode race possible"
+[[ ! -e "$L.lock" ]] && pass "No log.md.lock next to the log" || fail "No log.md.lock next to the log" "litter created"
+[[ $(stat -c %a "$AGENTFS_LOCK_DIR") == 700 ]] && pass "Lock dir mode 0700" \
+  || fail "Lock dir mode 0700" "mode $(stat -c %a "$AGENTFS_LOCK_DIR")"
 
 # ── Test 10: newest-first ordering and idempotent heading merge ────
 echo "=== Test 10: Ordering and heading merge ==="
@@ -121,6 +128,46 @@ L="$TMP/t11.md"; fresh_log "$L"
 OUT=$(bash "$MERGE" "$L" "- 2026-11-13 20:20 Did a thing (x.md)" 2>&1)
 assert_contains "Warns" "Leading timestamp removed" "$OUT"
 assert_contains "Entry stored without the date" "^- Did a thing \(x.md\)$" "$(cat "$L")"
+
+# ── Test 12: one lock per log, whatever the path used ──────────────
+echo "=== Test 12: Symlinked/relative paths share one lock ==="
+mkdir -p "$TMP/real12"; ln -s "$TMP/real12" "$TMP/link12"
+L="$TMP/real12/log.md"; fresh_log "$L"
+export AGENTFS_LOCK_DIR="$TMP/locks12"
+bash "$MERGE" "$L" "- Via real path (x.md)" >/dev/null 2>&1
+bash "$MERGE" "$TMP/link12/log.md" "- Via symlink (x.md)" >/dev/null 2>&1
+(cd "$TMP/real12" && bash "$MERGE" log.md "- Via relative path (x.md)" >/dev/null 2>&1)
+N=$(find "$AGENTFS_LOCK_DIR" -name '*.lock' | wc -l)
+[[ "$N" -eq 1 ]] && pass "Exactly one lock file" || fail "Exactly one lock file" "found $N"
+[[ $(grep -c '^- Via ' "$L") -eq 3 ]] && pass "All three entries written" || fail "All three entries written" "lost entries"
+
+# ── Test 13: symlinked lock dir refused (shared /tmp hijack) ────────
+echo "=== Test 13: Symlinked lock dir refused ==="
+L="$TMP/t13.md"; fresh_log "$L"; BEFORE=$(cat "$L")
+mkdir -p "$TMP/elsewhere"; ln -s "$TMP/elsewhere" "$TMP/locks13"
+export AGENTFS_LOCK_DIR="$TMP/locks13"
+OUT=$(bash "$MERGE" "$L" "- Should not land (x.md)" 2>&1); rc=$?
+assert_rc "Exits 3" 3 "$rc"
+assert_contains "Explains the refusal" "Unsafe lock directory" "$OUT"
+[[ "$(cat "$L")" == "$BEFORE" ]] && pass "Log unmodified" || fail "Log unmodified" "file changed"
+[[ -z "$(ls -A "$TMP/elsewhere")" ]] && pass "Nothing written via symlink" || fail "Nothing written via symlink" "lock planted"
+# (Foreign-owned dir refusal (-O) needs a second user/root; not testable here.)
+
+# ── Test 14: loose permissions on own lock dir tightened ───────────
+echo "=== Test 14: Own lock dir tightened to 0700 ==="
+L="$TMP/t14.md"; fresh_log "$L"
+mkdir -m 755 "$TMP/locks14"; export AGENTFS_LOCK_DIR="$TMP/locks14"
+bash "$MERGE" "$L" "- Tighten (x.md)" >/dev/null 2>&1; rc=$?
+assert_rc "Exits 0" 0 "$rc"
+[[ $(stat -c %a "$TMP/locks14") == 700 ]] && pass "Mode tightened to 0700" || fail "Mode tightened to 0700" "mode $(stat -c %a "$TMP/locks14")"
+
+# ── Test 15: concurrent writers are serialized (no lost entries) ───
+echo "=== Test 15: 20 parallel writers, no lost entries ==="
+L="$TMP/t15.md"; fresh_log "$L"; export AGENTFS_LOCK_DIR="$TMP/locks15"
+for i in $(seq 1 20); do bash "$MERGE" "$L" "- Parallel $i (x.md)" >/dev/null 2>&1 & done; wait
+[[ $(grep -c '^- Parallel ' "$L") -eq 20 ]] && pass "All 20 entries present" \
+  || fail "All 20 entries present" "found $(grep -c '^- Parallel ' "$L")"
+[[ -z "$(find "$TMP" -maxdepth 1 -name 't15.md.*')" ]] && pass "No temp files left" || fail "No temp files left" "leftover mktemp files"
 
 # ── Summary ────────────────────────────────────────────────────────
 echo ""
