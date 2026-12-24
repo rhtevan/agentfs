@@ -2,6 +2,12 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 20:35
+- Bump ocp-containerfile to 1.1.1 (verify.sh fix) (skills/ocp-containerfile/SKILL.md)
+
+## 2026-12-23 20:28
+- Fix verify.sh counter increments under set -e (v1.1.1) (skills/ocp-containerfile/scripts/verify.sh)
+
 ## 2026-12-23 19:21
 - Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358)
 - Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/three-overs/log.md.lock)

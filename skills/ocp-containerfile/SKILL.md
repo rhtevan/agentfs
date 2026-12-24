@@ -7,7 +7,7 @@ argument-hint: "[--mode legacy|userns|both]"
 compatibility: "podman (for verify), bash"
 metadata:
   author: agentfs
-  version: "1.1.0"
+  version: "1.1.1"
   model-tier: T3
   tags: [openshift, containerfile, container-image, security, scc, ubi, audit]
 user-invocable: true

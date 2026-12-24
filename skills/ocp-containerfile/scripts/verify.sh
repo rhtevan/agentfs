@@ -57,13 +57,13 @@ check() {
   local rule="$1" result="$2" detail="$3"
   if [[ "$result" == "pass" ]]; then
     echo "✅ $rule"
-    ((PASS++))
+    PASS=$((PASS + 1))  # not ((PASS++)): returns 1 when PASS=0 and set -e exits
   elif [[ "$result" == "fail" ]]; then
     echo "❌ $rule — $detail"
-    ((FAIL++))
+    FAIL=$((FAIL + 1))
   elif [[ "$result" == "warn" ]]; then
     echo "⚠️  $rule — $detail"
-    ((WARN++))
+    WARN=$((WARN + 1))
   fi
 }
 
