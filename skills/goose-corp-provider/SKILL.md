@@ -6,7 +6,7 @@ description: >
 argument-hint: "setup | rotate-key | status | list-models"
 metadata:
   author: agentfs
-  version: "1.3.0"
+  version: "1.4.0"
   model-tier: T2
   tags: [goose, corp, custom-provider, redhat, model-service]
   related_skills: [goose-maas-provider, goose-litellm-provider, goose-skupper-provider]
@@ -32,7 +32,7 @@ goose session or touches a file under version control.
 
 | Property | Value |
 |----------|-------|
-| **Version** | 1.3.0 |
+| **Version** | 1.4.0 |
 | **Trigger** | `hey configure goose corp`, `hey rotate corp key`, `hey corp status` |
 | **Dependencies** | `goose`, `curl`, `jq`, `secret-tool`, `gdbus` (GNOME Keyring) |
 
@@ -47,6 +47,7 @@ goose session or touches a file under version control.
 | S5 | Rotate API key without entering goose session | `scripts/store-key.sh` (user-run) stores new key |
 | S6 | List currently configured models | `scripts/probe-models.sh` outputs model table |
 | S7 | Keep CRC OLS `corp-models` on the same key | `store-key.sh` runs crc-ols `rotate-key.sh corp-models --from-keyring` when CRC is up; exit 5 if that sync fails; crc-ols `tests/key-sync.test.sh` S1–S6 |
+| S8 | Detect drift between stored `custom_corp.json` and the live catalog (retired / new models, dead default) | `scripts/check-drift.sh` exit 0 in sync, 1 drift |
 
 ## Rules
 
@@ -214,9 +215,17 @@ bash ~/.agents/skills/goose-corp-provider/scripts/check-key.sh
 bash ~/.agents/skills/goose-corp-provider/scripts/test.sh
 ```
 
-Report results. If either fails, guide the user through the
+```bash
+bash ~/.agents/skills/goose-corp-provider/scripts/check-drift.sh
+```
+
+Report results. If any fails, guide the user through the
 appropriate fix (rotate-key for auth failures, setup for missing
-config).
+config). `check-drift.sh` exit 1 = the stored model list is a stale
+snapshot (setup.sh copies the catalog once; models get retired): re-run
+`setup.sh --model <default> --dry-run`, then apply (JSON is backed up),
+then restart goose. A dead **default** model needs `goose configure`
+because setup.sh never modifies an existing config.yaml entry.
 
 ---
 
@@ -269,6 +278,7 @@ All scripts output structured diagnostics:
 | `probe-models.sh` | ✅ (read-only) | Network error — check VPN. |
 | `setup.sh` | ✅ | `--dry-run` writes nothing. Apply backs up `config.yaml` (and a differing JSON); post-check restores on unexpected change. Exit 1 if the model is not in the catalog. Safe to retry. |
 | `check-key.sh` | ✅ (read-only) | Exit 1 key missing — run `store-key.sh` / `goose configure`. Exit 3 keyring locked/unavailable (checked over D-Bus, never prompts). Exit 4 goose item unreadable. |
+| `check-drift.sh` | ✅ (read-only) | Exit 1 drift (lists retired/new models, flags a dead default) or endpoint unreachable — re-run `setup.sh` / check VPN. `--provider-file` compares another file (e.g. a `.bak`). |
 | `test.sh` | ✅ (read-only) | Auth failure — rotate key. Network failure — check VPN. Exit 3 keyring locked. Key passed to curl via a 0600 header file, never argv. |
 | `store-key.sh` | ✅ | User-run only. Refuses when the keyring is locked (exit 3) or the goose item is unreadable (exit 4) — never overwrites a map it could not read. Validates via header file before storing; re-reads the map before writing; verifies the new key is present and all other goose keys (e.g. `CUSTOM_MAAS_API_KEY`) survived. Restart Goose Desktop afterwards. |
 
@@ -287,6 +297,7 @@ All scripts output structured diagnostics:
 | 🔒 exit 3 from `check-key.sh` / `test.sh` / `store-key.sh` | GNOME Keyring locked or D-Bus unavailable | Unlock (Passwords and Keys → Login → Unlock, or log in) and re-run |
 | Exit 4 "could not be read as JSON" | goose keyring item corrupt/unreadable | Scripts refuse to touch it; inspect in Passwords and Keys |
 | Model returns empty response | Model not available/loaded | Try a different model from `probe-models.sh` |
+| goose offers a model that fails (404 / not found), e.g. `Qwen3-14B` | `custom_corp.json` is a stale snapshot: the model was retired from the Corp endpoint | `check-drift.sh`, then re-run `setup.sh` (dry-run first) and restart goose |
 | Model ids flip between dotted and dashed forms (`granite-4.1-8b` / `granite-4-1-8b`) across calls | Endpoint returns ~7 models under a random alias per call (even per backend) | Expected. `setup.sh` ≥ 1.2.0 compares with `.` == `-`; the stored JSON keeps whichever alias one call returned — either form works |
 
 ## Changelog

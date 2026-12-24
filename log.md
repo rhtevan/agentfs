@@ -2,6 +2,10 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 18:57
+- goose-corp-provider v1.4.0: catalog drift check (skills/goose-corp-provider/SKILL.md)
+- goose-corp-provider v1.4.0: catalog drift check (skills/goose-corp-provider/scripts/check-drift.sh)
+
 ## 2026-12-22 12:33
 - Add 3 spec-verified rows: Inclusive join rule, event gateway merging, Common Executable gateway scope (knowledge/bpmn-flow-semantics/common-misconceptions.md)
 - Reword OR-join loop hazard per Table 13.3, labelled inference (knowledge/bpmn-flow-semantics/gateway-pairing-pitfalls.md)
