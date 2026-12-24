@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:17
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/agentfs-kgm-skill-dispatch/log.md.lock)
+
 ## 2026-11-24 10:43
 - Note: legacy score sheet retired (R-a) (knowledge/agentfs-kgm-skill-dispatch/testing-infrastructure.md)
 

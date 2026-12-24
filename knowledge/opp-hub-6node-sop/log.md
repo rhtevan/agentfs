@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:21
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/opp-hub-6node-sop/log.md.lock)
+
 ## 2026-12-16 16:15
 - strategy Rev 8.2 errata: Appendix J.1 validation status (known limits) (knowledge/opp-hub-6node-sop/strategy.md)
 

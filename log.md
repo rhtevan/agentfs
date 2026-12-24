@@ -2,6 +2,38 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:21
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/three-overs/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/opp-hub-6node-sop/log.md.lock)
+
+## 2026-12-23 19:20
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/ols-agentic-runs/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/ocp-containerfile/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/llm-inference-constrained-gpu/log.md.lock)
+
+## 2026-12-23 19:19
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/llm-behavioral-properties/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/lean4-crash-course/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/labeled-property-graph/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/goose-desktop-operations/log.md.lock)
+
+## 2026-12-23 19:18
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/executable-specification-first/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/deployment-fitting-guide/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/crc-host-memory-zram/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/coo-ocp5-observability/log.md.lock)
+
+## 2026-12-23 19:17
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/context-engineering/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/bpmn-flow-semantics/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/agentic-ikea-sdrd/log.md.lock)
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/agentfs-kgm-skill-dispatch/log.md.lock)
+
+## 2026-12-23 19:16
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/agentfs-engineering-evolution/log.md.lock)
+
 ## 2026-12-23 19:14
 - merge-log-entry.sh: lock moved to ${TMPDIR:-/tmp}/agentfs-locks-$UID/`<sha256(realpath)>`.lock (no log.md.lock litter; cleared on reboot); refuses symlinked/foreign lock dir (exit 3); tests 9, 12-15 (skills/agentfs-setup/scripts/test-merge-log-entry.sh)
 - merge-log-entry.sh: lock moved to ${TMPDIR:-/tmp}/agentfs-locks-$UID/`<sha256(realpath)>`.lock (no log.md.lock litter; cleared on reboot); refuses symlinked/foreign lock dir (exit 3); tests 9, 12-15 (skills/agentfs-setup/scripts/merge-log-entry.sh)

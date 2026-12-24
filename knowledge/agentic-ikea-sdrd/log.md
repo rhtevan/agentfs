@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:17
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/agentic-ikea-sdrd/log.md.lock)
+
 ## 2026-11-23 16:18
 - **Update**: sdrd-tooling-strategy.md — new section 'Devbox on SSSD hosts (NSS bridge)': Nix glibc cannot load host libnss_sss, fix via LD_LIBRARY_PATH bridge in devbox global env; k9s example annotated.
 - SDRD concept: add Devbox on SSSD hosts (NSS bridge) root cause and fix (knowledge/agentic-ikea-sdrd/sdrd-tooling-strategy.md)

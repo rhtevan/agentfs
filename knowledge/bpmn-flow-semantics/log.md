@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:17
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/bpmn-flow-semantics/log.md.lock)
+
 ## 2026-12-22 12:33
 - Add 3 spec-verified rows: Inclusive join rule, event gateway merging, Common Executable gateway scope (knowledge/bpmn-flow-semantics/common-misconceptions.md)
 - Reword OR-join loop hazard per Table 13.3, labelled inference (knowledge/bpmn-flow-semantics/gateway-pairing-pitfalls.md)

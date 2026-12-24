@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:19
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/llm-behavioral-properties/log.md.lock)
+
 ## 2026-11-25 19:14
 - Principle Factory outcome: SOUL 7.15.0 (6 principles) (knowledge/llm-behavioral-properties/sycophancy.md)
 

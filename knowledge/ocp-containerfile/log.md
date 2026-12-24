@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:20
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/ocp-containerfile/log.md.lock)
+
 ## 2026-11-19 21:45
 - Add OKF frontmatter (type, title, description, timestamp) for v0.1 conformance (knowledge/ocp-containerfile/uid-model-user-namespaces.md)
 - Add OKF frontmatter (type, title, description, timestamp) for v0.1 conformance (knowledge/ocp-containerfile/uid-model-restricted-v2.md)

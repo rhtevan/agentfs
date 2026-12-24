@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:19
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/labeled-property-graph/log.md.lock)
+
 ## 2026-12-21 23:02
 - Write schema/index.md listing for labeled-property-graph bundle (knowledge/labeled-property-graph/schema/index.md)
 - Write properties/index.md listing for labeled-property-graph bundle (knowledge/labeled-property-graph/properties/index.md)

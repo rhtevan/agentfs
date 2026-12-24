@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-23 19:19
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/goose-desktop-operations/log.md.lock)
+
 ## 2026-12-07 12:16
 - Add missing OKF frontmatter (knowledge/goose-desktop-operations/plugin-registration-teardown.md)
 

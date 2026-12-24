@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:16
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/agentfs-engineering-evolution/log.md.lock)
+
 ## 2026-12-07 12:35
 - Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/sdm-integration-for-agentfs.md)
 - Add missing tags to frontmatter (knowledge/agentfs-engineering-evolution/operational-pattern-classification.md)

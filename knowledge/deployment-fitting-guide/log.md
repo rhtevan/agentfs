@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:18
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/deployment-fitting-guide/log.md.lock)
+
 ## 2026-11-19 21:45
 - Remove YAML frontmatter from reserved index.md for OKF v0.1 conformance (index.md)
 

@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:18
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/coo-ocp5-observability/log.md.lock)
+
 ## 2026-12-09 14:53
 - crc-baseline-alerts: boot write burst fragments etcd (cause isolated, Prometheus timeline); etcdDatabaseHighFragmentationRatio dropped + replaced by >1 GiB rule in crc-post-setup-config 1.7.0; defrag 2026-12-09 263→128 MB (knowledge/coo-ocp5-observability/coo/crc-baseline-alerts.md)
 

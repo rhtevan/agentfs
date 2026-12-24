@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:21
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/three-overs/log.md.lock)
+
 ## 2026-12-21 22:09
 - Update over-reacting status: T4 results, shipped in 7.17.0 by user decision, shipped wording (knowledge/three-overs/over-reacting.md)
 

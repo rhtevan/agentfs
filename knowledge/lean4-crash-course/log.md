@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:19
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/lean4-crash-course/log.md.lock)
+
 ## 2026-12-11 17:33
 - lean4-crash-course: trim plab-jail bypass details from public bundle (knowledge/lean4-crash-course/agentfs-integration-assessment.md)
 

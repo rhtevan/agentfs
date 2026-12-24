@@ -2,6 +2,9 @@
 
 <!-- Append-only. Newest entries at top. -->
 
+## 2026-12-23 19:20
+- Removed stale log.md.lock (locks now in /tmp/agentfs-locks-$UID, agentfs-setup f927358) (knowledge/ols-agentic-runs/log.md.lock)
+
 ## 2026-12-03 20:23
 - ols-agentic-runs: operations index descriptions (reset race, escalation safety stops) (knowledge/ols-agentic-runs/operations/index.md)
 
